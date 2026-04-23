@@ -1,0 +1,1036 @@
+"use client"
+
+import { useEffect, useState, useCallback, useMemo } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import { toast } from "sonner"
+import {
+  DollarSign,
+  Plus,
+  Edit,
+  Trash2,
+  TrendingUp,
+  Banknote,
+  Wallet,
+  Loader2,
+  CalendarDays,
+  ArrowUpRight,
+} from "lucide-react"
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { MoreHorizontal } from "lucide-react"
+
+// ── Types ──────────────────────────────────────────────────────
+
+interface Revenue {
+  id: string
+  amount: number
+  source: string
+  method: string | null
+  note: string | null
+  orderId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+interface RevenueFormData {
+  amount: string
+  source: string
+  method: string
+  note: string
+  orderId: string
+}
+
+const EMPTY_FORM: RevenueFormData = {
+  amount: "",
+  source: "facebook",
+  method: "",
+  note: "",
+  orderId: "",
+}
+
+const REVENUE_SOURCES = [
+  { value: "facebook", label: "Facebook" },
+  { value: "bkash", label: "bKash" },
+  { value: "nagad", label: "Nagad" },
+  { value: "cash", label: "Cash" },
+  { value: "bank_transfer", label: "Bank Transfer" },
+]
+
+const SOURCE_BADGE_CONFIG: Record<string, { className: string }> = {
+  facebook: { className: "bg-blue-500/15 text-blue-400 border-blue-500/25" },
+  bkash: { className: "bg-pink-500/15 text-pink-400 border-pink-500/25" },
+  nagad: { className: "bg-orange-500/15 text-orange-400 border-orange-500/25" },
+  cash: { className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25" },
+  bank_transfer: { className: "bg-violet-500/15 text-violet-400 border-violet-500/25" },
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  facebook: "Facebook",
+  bkash: "bKash",
+  nagad: "Nagad",
+  cash: "Cash",
+  bank_transfer: "Bank Transfer",
+}
+
+// ── Animation variants ─────────────────────────────────────────
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.07, delayChildren: 0.05 },
+  },
+}
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 340, damping: 24 },
+  },
+}
+
+const rowVariants = {
+  hidden: { opacity: 0, x: -12 },
+  visible: (i: number) => ({
+    opacity: 1,
+    x: 0,
+    transition: { delay: i * 0.04, type: "spring", stiffness: 300, damping: 24 },
+  }),
+  exit: { opacity: 0, x: 12, transition: { duration: 0.2 } },
+}
+
+// ── Helpers ────────────────────────────────────────────────────
+
+function formatBDT(amount: number): string {
+  return `৳${amount.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+}
+
+function formatDate(dateStr: string): string {
+  const date = new Date(dateStr)
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  })
+}
+
+function isToday(dateStr: string): boolean {
+  const date = new Date(dateStr)
+  const today = new Date()
+  return (
+    date.getDate() === today.getDate() &&
+    date.getMonth() === today.getMonth() &&
+    date.getFullYear() === today.getFullYear()
+  )
+}
+
+function isThisWeek(dateStr: string): boolean {
+  const date = new Date(dateStr)
+  const today = new Date()
+  const startOfWeek = new Date(today)
+  startOfWeek.setDate(today.getDate() - today.getDay())
+  startOfWeek.setHours(0, 0, 0, 0)
+  const endOfWeek = new Date(startOfWeek)
+  endOfWeek.setDate(startOfWeek.getDate() + 7)
+  return date >= startOfWeek && date < endOfWeek
+}
+
+function isThisMonth(dateStr: string): boolean {
+  const date = new Date(dateStr)
+  const today = new Date()
+  return date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear()
+}
+
+// ── Skeleton loaders ──────────────────────────────────────────
+
+function StatsRowSkeleton() {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Card key={i} className="gap-4 py-4">
+          <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-8 w-8 rounded-lg" />
+          </CardHeader>
+          <CardContent className="pt-0">
+            <Skeleton className="h-7 w-20" />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function TableSkeleton() {
+  return (
+    <Card className="gap-0 overflow-hidden">
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <div className="divide-y divide-border/30">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-4 px-4 py-3">
+                <Skeleton className="h-4 w-24 shrink-0" />
+                <Skeleton className="h-4 w-20 shrink-0" />
+                <Skeleton className="h-5 w-16 rounded-md shrink-0" />
+                <Skeleton className="h-4 w-20 shrink-0" />
+                <Skeleton className="h-4 w-24 shrink-0" />
+                <div className="flex-1" />
+                <Skeleton className="h-8 w-8 rounded-md" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ── Sub-components ────────────────────────────────────────────
+
+interface StatsRowProps {
+  revenues: Revenue[]
+}
+
+function StatsRow({ revenues }: StatsRowProps) {
+  const stats = useMemo(() => {
+    const total = revenues.reduce((sum, r) => sum + r.amount, 0)
+    const today = revenues.filter((r) => isToday(r.createdAt)).reduce((sum, r) => sum + r.amount, 0)
+    const thisWeek = revenues.filter((r) => isThisWeek(r.createdAt)).reduce((sum, r) => sum + r.amount, 0)
+    const thisMonth = revenues.filter((r) => isThisMonth(r.createdAt)).reduce((sum, r) => sum + r.amount, 0)
+    return { total, today, thisWeek, thisMonth }
+  }, [revenues])
+
+  const cards = [
+    {
+      title: "Total Revenue",
+      value: formatBDT(stats.total),
+      icon: DollarSign,
+      iconBgClass: "bg-emerald-500/10 text-emerald-400",
+    },
+    {
+      title: "Today's Revenue",
+      value: formatBDT(stats.today),
+      icon: TrendingUp,
+      iconBgClass: "bg-sky-500/10 text-sky-400",
+    },
+    {
+      title: "This Week",
+      value: formatBDT(stats.thisWeek),
+      icon: CalendarDays,
+      iconBgClass: "bg-violet-500/10 text-violet-400",
+    },
+    {
+      title: "This Month",
+      value: formatBDT(stats.thisMonth),
+      icon: Banknote,
+      iconBgClass: "bg-amber-500/10 text-amber-400",
+    },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((card) => {
+          const Icon = card.icon
+          return (
+            <Card key={card.title} className="group gap-4 hover:border-emerald-500/30 transition-colors duration-300 py-4">
+              <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {card.title}
+                </CardDescription>
+                <div
+                  className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${card.iconBgClass}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <span className="text-2xl font-bold tracking-tight">{card.value}</span>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+    </motion.div>
+  )
+}
+
+interface RevenueSummaryProps {
+  revenues: Revenue[]
+}
+
+function RevenueSummary({ revenues }: RevenueSummaryProps) {
+  const breakdown = useMemo(() => {
+    const map: Record<string, number> = {}
+    revenues.forEach((r) => {
+      map[r.source] = (map[r.source] || 0) + r.amount
+    })
+    return Object.entries(map)
+      .map(([source, amount]) => ({ source, amount }))
+      .sort((a, b) => b.amount - a.amount)
+  }, [revenues])
+
+  const total = revenues.reduce((sum, r) => sum + r.amount, 0)
+
+  if (revenues.length === 0) return null
+
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Wallet className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-sm font-semibold">Revenue Summary</CardTitle>
+              <CardDescription className="text-xs mt-0.5">Breakdown by source</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {breakdown.map(({ source, amount }) => {
+            const config = SOURCE_BADGE_CONFIG[source]
+            const percentage = total > 0 ? (amount / total) * 100 : 0
+            return (
+              <div key={source} className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] font-medium ${config?.className || "bg-muted/50 text-muted-foreground border-border/50"}`}
+                    >
+                      {SOURCE_LABELS[source] || source}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-foreground">
+                      {formatBDT(amount)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      ({percentage.toFixed(1)}%)
+                    </span>
+                  </div>
+                </div>
+                <div className="h-1.5 rounded-full bg-muted/50 overflow-hidden">
+                  <motion.div
+                    className="h-full rounded-full bg-emerald-500"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${percentage}%` }}
+                    transition={{ duration: 0.8, ease: "easeOut" }}
+                  />
+                </div>
+              </div>
+            )
+          })}
+          <Separator />
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-sm font-medium text-muted-foreground">Total</span>
+            <span className="text-base font-bold text-emerald-400">{formatBDT(total)}</span>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+interface EmptyStateProps {
+  onAdd: () => void
+}
+
+function EmptyState({ onAdd }: EmptyStateProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+    >
+      <Card className="py-12 px-6">
+        <CardContent className="flex flex-col items-center gap-4 text-center">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+            <DollarSign className="h-8 w-8 text-emerald-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              No revenue records yet
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+              Start tracking your income by adding your first revenue entry. Keep records of all confirmed payments.
+            </p>
+          </div>
+          <Button
+            onClick={onAdd}
+            className="mt-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            Add Your First Revenue
+          </Button>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+// ── Add/Edit Revenue Dialog ───────────────────────────────────
+
+interface RevenueDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  formData: RevenueFormData
+  setFormData: React.Dispatch<React.SetStateAction<RevenueFormData>>
+  onSubmit: () => void
+  isEditing: boolean
+  saving: boolean
+  orders: { id: string; customerName: string }[]
+}
+
+function RevenueDialog({
+  open,
+  onOpenChange,
+  formData,
+  setFormData,
+  onSubmit,
+  isEditing,
+  saving,
+  orders,
+}: RevenueDialogProps) {
+  const update = (field: keyof RevenueFormData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Plus className="h-4 w-4" />
+            </div>
+            {isEditing ? "Edit Revenue" : "Add Revenue"}
+          </DialogTitle>
+          <DialogDescription>
+            {isEditing
+              ? "Update the revenue details below."
+              : "Record a new revenue entry with payment details."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 py-2">
+          {/* Amount */}
+          <div className="grid gap-2">
+            <Label htmlFor="amount">
+              Amount (BDT) <span className="text-rose-400">*</span>
+            </Label>
+            <Input
+              id="amount"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="0"
+              value={formData.amount}
+              onChange={(e) => update("amount", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Source */}
+          <div className="grid gap-2">
+            <Label htmlFor="source">Source</Label>
+            <Select value={formData.source} onValueChange={(v) => update("source", v)}>
+              <SelectTrigger className="bg-background/50 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {REVENUE_SOURCES.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>
+                    {s.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Method */}
+          <div className="grid gap-2">
+            <Label htmlFor="method">Method</Label>
+            <Input
+              id="method"
+              placeholder="e.g. bKash Send Money, Cash by Hand"
+              value={formData.method}
+              onChange={(e) => update("method", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Note */}
+          <div className="grid gap-2">
+            <Label htmlFor="note">Note</Label>
+            <Textarea
+              id="note"
+              placeholder="Additional notes about this revenue..."
+              value={formData.note}
+              onChange={(e) => update("note", e.target.value)}
+              rows={3}
+              className="bg-background/50 resize-none"
+            />
+          </div>
+
+          {/* Link to Order */}
+          <div className="grid gap-2">
+            <Label htmlFor="orderId">Link to Order (Optional)</Label>
+            <Select value={formData.orderId} onValueChange={(v) => update("orderId", v)}>
+              <SelectTrigger className="bg-background/50 w-full">
+                <SelectValue placeholder="Select an order..." />
+              </SelectTrigger>
+              <SelectContent>
+                {orders.map((order) => (
+                  <SelectItem key={order.id} value={order.id}>
+                    {order.id.slice(0, 8)}... — {order.customerName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={onSubmit}
+            disabled={saving || !formData.amount || parseFloat(formData.amount) <= 0}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : isEditing ? (
+              "Update Revenue"
+            ) : (
+              <>
+                <ArrowUpRight className="h-4 w-4" />
+                Confirm Received
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Delete Confirmation Dialog ─────────────────────────────────
+
+interface DeleteDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  revenue: Revenue | null
+  onConfirm: () => void
+  deleting: boolean
+}
+
+function DeleteDialog({
+  open,
+  onOpenChange,
+  revenue,
+  onConfirm,
+  deleting,
+}: DeleteDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-rose-500/10 text-rose-400">
+              <Trash2 className="h-4 w-4" />
+            </div>
+            Delete Revenue
+          </DialogTitle>
+          <DialogDescription>
+            Are you sure you want to delete the revenue entry of{" "}
+            <span className="font-semibold text-foreground">
+              {revenue ? formatBDT(revenue.amount) : ""}
+            </span>
+            ? This action cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={deleting}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={onConfirm}
+            disabled={deleting}
+          >
+            {deleting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Deleting...
+              </>
+            ) : (
+              <>
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Revenue Table ─────────────────────────────────────────────
+
+interface RevenueTableProps {
+  revenues: Revenue[]
+  onEdit: (revenue: Revenue) => void
+  onDelete: (revenue: Revenue) => void
+}
+
+function RevenueTable({ revenues, onEdit, onDelete }: RevenueTableProps) {
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="gap-0 overflow-hidden">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border/50 hover:bg-transparent bg-muted/30">
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Date
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Amount
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Source
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Method
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Order
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Note
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium text-right">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <AnimatePresence mode="popLayout">
+                  {revenues.map((revenue, i) => {
+                    const config = SOURCE_BADGE_CONFIG[revenue.source]
+                    return (
+                      <motion.tr
+                        key={revenue.id}
+                        custom={i}
+                        variants={rowVariants}
+                        initial="hidden"
+                        animate="visible"
+                        exit="exit"
+                        className="border-b border-border/30 hover:bg-muted/30 transition-colors"
+                      >
+                        <TableCell>
+                          <span className="text-xs text-muted-foreground">
+                            {formatDate(revenue.createdAt)}
+                          </span>
+                        </TableCell>
+
+                        <TableCell>
+                          <span className="text-sm font-semibold text-emerald-400">
+                            {formatBDT(revenue.amount)}
+                          </span>
+                        </TableCell>
+
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-medium ${config?.className || "bg-muted/50 text-muted-foreground border-border/50"}`}
+                          >
+                            {SOURCE_LABELS[revenue.source] || revenue.source}
+                          </Badge>
+                        </TableCell>
+
+                        <TableCell>
+                          <span className="text-sm text-foreground">
+                            {revenue.method || (
+                              <span className="text-muted-foreground/50">—</span>
+                            )}
+                          </span>
+                        </TableCell>
+
+                        <TableCell>
+                          {revenue.orderId ? (
+                            <span className="text-xs font-mono text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">
+                              {revenue.orderId.slice(0, 8)}...
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/50">—</span>
+                          )}
+                        </TableCell>
+
+                        <TableCell>
+                          <span className="text-xs text-muted-foreground max-w-[180px] truncate block">
+                            {revenue.note || (
+                              <span className="text-muted-foreground/50">—</span>
+                            )}
+                          </span>
+                        </TableCell>
+
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 hover:bg-muted/70"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Actions</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-36">
+                              <DropdownMenuItem
+                                onClick={() => onEdit(revenue)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => onDelete(revenue)}
+                                className="gap-2 cursor-pointer text-rose-400 focus:text-rose-400 focus:bg-rose-500/10"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </motion.tr>
+                    )
+                  })}
+                </AnimatePresence>
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+// ── Main Component ─────────────────────────────────────────────
+
+export function RevenueView() {
+  const [revenues, setRevenues] = useState<Revenue[]>([])
+  const [orders, setOrders] = useState<{ id: string; customerName: string }[]>([])
+  const [loading, setLoading] = useState(true)
+
+  // Dialog states
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [editingRevenue, setEditingRevenue] = useState<Revenue | null>(null)
+  const [deletingRevenue, setDeletingRevenue] = useState<Revenue | null>(null)
+  const [formData, setFormData] = useState<RevenueFormData>(EMPTY_FORM)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  // ── Fetch data ───────────────────────────────────────────────
+  const fetchRevenues = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [revRes, ordRes] = await Promise.all([
+        fetch("/api/revenue"),
+        fetch("/api/orders"),
+      ])
+      if (!revRes.ok) throw new Error(`Server returned ${revRes.status}`)
+      const revData = await revRes.json()
+      setRevenues(Array.isArray(revData) ? revData : revData.revenues || [])
+
+      if (ordRes.ok) {
+        const ordData = await ordRes.json()
+        const ordList = Array.isArray(ordData) ? ordData : ordData.orders || []
+        setOrders(
+          ordList.map((o: { id: string; customerName: string }) => ({
+            id: o.id,
+            customerName: o.customerName,
+          }))
+        )
+      }
+    } catch (err) {
+      console.error("Failed to fetch revenues:", err)
+      toast.error("Failed to load revenue data")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchRevenues()
+  }, [fetchRevenues])
+
+  // ── Handlers ─────────────────────────────────────────────────
+  const handleOpenAdd = () => {
+    setEditingRevenue(null)
+    setFormData(EMPTY_FORM)
+    setDialogOpen(true)
+  }
+
+  const handleOpenEdit = (revenue: Revenue) => {
+    setEditingRevenue(revenue)
+    setFormData({
+      amount: String(revenue.amount),
+      source: revenue.source,
+      method: revenue.method || "",
+      note: revenue.note || "",
+      orderId: revenue.orderId || "",
+    })
+    setDialogOpen(true)
+  }
+
+  const handleSubmit = async () => {
+    if (!formData.amount || parseFloat(formData.amount) <= 0) return
+    setSaving(true)
+    try {
+      const body = {
+        amount: parseFloat(formData.amount),
+        source: formData.source,
+        method: formData.method.trim() || null,
+        note: formData.note.trim() || null,
+        orderId: formData.orderId.trim() || null,
+      }
+
+      if (editingRevenue) {
+        const res = await fetch(`/api/revenue?id=${editingRevenue.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error("Failed to update revenue")
+        toast.success("Revenue updated successfully")
+      } else {
+        const res = await fetch("/api/revenue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error("Failed to create revenue")
+        toast.success("Revenue confirmed and recorded")
+      }
+
+      setDialogOpen(false)
+      setEditingRevenue(null)
+      setFormData(EMPTY_FORM)
+      fetchRevenues()
+    } catch (err) {
+      console.error("Failed to save revenue:", err)
+      toast.error(editingRevenue ? "Failed to update revenue" : "Failed to record revenue")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingRevenue) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/revenue?id=${deletingRevenue.id}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) throw new Error("Failed to delete revenue")
+      toast.success("Revenue deleted successfully")
+      setDeleteDialogOpen(false)
+      setDeletingRevenue(null)
+      fetchRevenues()
+    } catch (err) {
+      console.error("Failed to delete revenue:", err)
+      toast.error("Failed to delete revenue")
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  // ── Loading state ────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-8 w-8 rounded-lg" />
+            <Skeleton className="h-6 w-24" />
+          </div>
+          <Skeleton className="h-9 w-36 rounded-md" />
+        </div>
+        <StatsRowSkeleton />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <TableSkeleton />
+          </div>
+          <Skeleton className="h-64 rounded-lg" />
+        </div>
+      </div>
+    )
+  }
+
+  const hasNoRevenues = revenues.length === 0
+
+  // Total for header display
+  const totalRevenue = revenues.reduce((sum, r) => sum + r.amount, 0)
+
+  return (
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
+      {/* Header */}
+      <motion.div
+        variants={itemVariants}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400">
+            <DollarSign className="h-5 w-5" />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight">Revenue</h1>
+            <Badge
+              variant="secondary"
+              className="text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+            >
+              {revenues.length} entries
+            </Badge>
+            {revenues.length > 0 && (
+              <span className="text-sm font-semibold text-emerald-400 hidden sm:inline">
+                — {formatBDT(totalRevenue)}
+              </span>
+            )}
+          </div>
+        </div>
+        <Button
+          onClick={handleOpenAdd}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto"
+        >
+          <Plus className="h-4 w-4" />
+          Add Revenue
+        </Button>
+      </motion.div>
+
+      {/* Empty State */}
+      {hasNoRevenues && <EmptyState onAdd={handleOpenAdd} />}
+
+      {!hasNoRevenues && (
+        <>
+          {/* Stats Row */}
+          <StatsRow revenues={revenues} />
+
+          {/* Table + Summary Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Revenue Table */}
+            <div className="lg:col-span-2">
+              <RevenueTable
+                revenues={revenues}
+                onEdit={handleOpenEdit}
+                onDelete={(r) => {
+                  setDeletingRevenue(r)
+                  setDeleteDialogOpen(true)
+                }}
+              />
+            </div>
+
+            {/* Revenue Summary */}
+            <div>
+              <RevenueSummary revenues={revenues} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Add/Edit Dialog */}
+      <RevenueDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        formData={formData}
+        setFormData={setFormData}
+        onSubmit={handleSubmit}
+        isEditing={!!editingRevenue}
+        saving={saving}
+        orders={orders}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        revenue={deletingRevenue}
+        onConfirm={handleConfirmDelete}
+        deleting={deleting}
+      />
+    </motion.div>
+  )
+}

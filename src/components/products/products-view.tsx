@@ -1,0 +1,1082 @@
+"use client"
+
+import { useEffect, useState, useCallback, useMemo } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import { toast } from "sonner"
+import {
+  Package,
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  Eye,
+  EyeOff,
+  ImageIcon,
+  AlertTriangle,
+  MoreHorizontal,
+  Filter,
+  Loader2,
+  X,
+} from "lucide-react"
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+
+// ── Types ──────────────────────────────────────────────────────
+
+interface Product {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  currency: string
+  category: string | null
+  imageUrl: string | null
+  stockQuantity: number
+  status: "active" | "inactive"
+  createdAt: string
+}
+
+interface ProductFormData {
+  name: string
+  description: string
+  price: string
+  currency: string
+  category: string
+  imageUrl: string
+  stockQuantity: string
+}
+
+const EMPTY_FORM: ProductFormData = {
+  name: "",
+  description: "",
+  price: "",
+  currency: "BDT",
+  category: "",
+  imageUrl: "",
+  stockQuantity: "",
+}
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  BDT: "৳",
+  USD: "$",
+  EUR: "€",
+}
+
+// ── Animation variants ─────────────────────────────────────────
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.07, delayChildren: 0.05 },
+  },
+}
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 340, damping: 24 },
+  },
+}
+
+const rowVariants = {
+  hidden: { opacity: 0, x: -12 },
+  visible: (i: number) => ({
+    opacity: 1,
+    x: 0,
+    transition: { delay: i * 0.04, type: "spring", stiffness: 300, damping: 24 },
+  }),
+  exit: { opacity: 0, x: 12, transition: { duration: 0.2 } },
+}
+
+// ── Helpers ────────────────────────────────────────────────────
+
+function formatPrice(amount: number, currency: string): string {
+  const symbol = CURRENCY_SYMBOLS[currency] || currency
+  return `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+function formatDate(dateStr: string): string {
+  const date = new Date(dateStr)
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  })
+}
+
+// ── Skeleton loaders ──────────────────────────────────────────
+
+function FilterBarSkeleton() {
+  return (
+    <div className="flex flex-col sm:flex-row gap-3">
+      <Skeleton className="h-9 flex-1 rounded-md" />
+      <Skeleton className="h-9 w-40 rounded-md" />
+    </div>
+  )
+}
+
+function TableSkeleton() {
+  return (
+    <Card className="gap-4">
+      <CardContent className="p-0">
+        <div className="p-4 border-b border-border/50">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-5 w-16 rounded-md" />
+          </div>
+        </div>
+        <div className="divide-y divide-border/30">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3">
+              <Skeleton className="h-9 w-9 rounded-lg shrink-0" />
+              <div className="flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-5 w-16 rounded-md" />
+              <Skeleton className="h-5 w-20 rounded-md" />
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-8 w-8 rounded-md" />
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ── Sub-components ────────────────────────────────────────────
+
+interface ProductDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  formData: ProductFormData
+  setFormData: React.Dispatch<React.SetStateAction<ProductFormData>>
+  onSubmit: () => void
+  isEditing: boolean
+  saving: boolean
+}
+
+function ProductDialog({
+  open,
+  onOpenChange,
+  formData,
+  setFormData,
+  onSubmit,
+  isEditing,
+  saving,
+}: ProductDialogProps) {
+  const update = (field: keyof ProductFormData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Package className="h-4 w-4" />
+            </div>
+            {isEditing ? "Edit Product" : "Add New Product"}
+          </DialogTitle>
+          <DialogDescription>
+            {isEditing
+              ? "Update product details below."
+              : "Fill in the details to create a new product."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 py-2">
+          {/* Product Name */}
+          <div className="grid gap-2">
+            <Label htmlFor="name">
+              Product Name <span className="text-rose-400">*</span>
+            </Label>
+            <Input
+              id="name"
+              placeholder="e.g. Wireless Bluetooth Speaker"
+              value={formData.name}
+              onChange={(e) => update("name", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Description */}
+          <div className="grid gap-2">
+            <Label htmlFor="description">Description</Label>
+            <Textarea
+              id="description"
+              placeholder="Brief description of the product..."
+              value={formData.description}
+              onChange={(e) => update("description", e.target.value)}
+              rows={3}
+              className="bg-background/50 resize-none"
+            />
+          </div>
+
+          {/* Price + Currency */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2 grid gap-2">
+              <Label htmlFor="price">
+                Price <span className="text-rose-400">*</span>
+              </Label>
+              <Input
+                id="price"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value={formData.price}
+                onChange={(e) => update("price", e.target.value)}
+                className="bg-background/50"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Currency</Label>
+              <Select
+                value={formData.currency}
+                onValueChange={(v) => update("currency", v)}
+              >
+                <SelectTrigger className="bg-background/50 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="BDT">৳ BDT</SelectItem>
+                  <SelectItem value="USD">$ USD</SelectItem>
+                  <SelectItem value="EUR">€ EUR</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Category */}
+          <div className="grid gap-2">
+            <Label htmlFor="category">Category</Label>
+            <Input
+              id="category"
+              placeholder="e.g. Electronics, Clothing"
+              value={formData.category}
+              onChange={(e) => update("category", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Image URL */}
+          <div className="grid gap-2">
+            <Label htmlFor="imageUrl">Image URL</Label>
+            <Input
+              id="imageUrl"
+              placeholder="https://example.com/image.jpg"
+              value={formData.imageUrl}
+              onChange={(e) => update("imageUrl", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Stock Quantity */}
+          <div className="grid gap-2">
+            <Label htmlFor="stockQuantity">Stock Quantity</Label>
+            <Input
+              id="stockQuantity"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="0"
+              value={formData.stockQuantity}
+              onChange={(e) => update("stockQuantity", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={onSubmit}
+            disabled={saving || !formData.name.trim() || !formData.price}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : isEditing ? (
+              "Update Product"
+            ) : (
+              "Add Product"
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+interface FilterBarProps {
+  searchQuery: string
+  setSearchQuery: (q: string) => void
+  categoryFilter: string
+  setCategoryFilter: (c: string) => void
+  categories: string[]
+  totalProducts: number
+  filteredCount: number
+}
+
+function FilterBar({
+  searchQuery,
+  setSearchQuery,
+  categoryFilter,
+  setCategoryFilter,
+  categories,
+  totalProducts,
+  filteredCount,
+}: FilterBarProps) {
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search products by name..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 bg-background/50 h-9"
+          />
+          {searchQuery && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+              onClick={() => setSearchQuery("")}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+        <div className="relative">
+          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-full sm:w-48 pl-9 bg-background/50 h-9">
+              <SelectValue placeholder="All Categories" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Categories</SelectItem>
+              {categories.map((cat) => (
+                <SelectItem key={cat} value={cat}>
+                  {cat}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {searchQuery || categoryFilter !== "all" ? (
+        <p className="text-xs text-muted-foreground mt-2">
+          Showing {filteredCount} of {totalProducts} products
+        </p>
+      ) : null}
+    </motion.div>
+  )
+}
+
+interface EmptyStateProps {
+  onAdd: () => void
+}
+
+function EmptyState({ onAdd }: EmptyStateProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+    >
+      <Card className="py-12 px-6">
+        <CardContent className="flex flex-col items-center gap-4 text-center">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+            <Package className="h-8 w-8 text-emerald-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              No products yet
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+              Start building your product catalog by adding your first product. It&apos;s quick and easy.
+            </p>
+          </div>
+          <Button
+            onClick={onAdd}
+            className="mt-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            Add Your First Product
+          </Button>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+interface NoResultsProps {
+  onClear: () => void
+}
+
+function NoResults({ onClear }: NoResultsProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+    >
+      <Card className="py-12 px-6">
+        <CardContent className="flex flex-col items-center gap-4 text-center">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-muted/50 border border-border/50">
+            <Search className="h-8 w-8 text-muted-foreground" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              No products found
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+              Try adjusting your search or filter criteria to find what you&apos;re looking for.
+            </p>
+          </div>
+          <Button variant="outline" onClick={onClear} className="mt-2">
+            <X className="h-4 w-4" />
+            Clear Filters
+          </Button>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+interface ProductsTableProps {
+  products: Product[]
+  onEdit: (product: Product) => void
+  onDelete: (product: Product) => void
+  onToggleStatus: (product: Product) => void
+}
+
+function ProductsTable({
+  products,
+  onEdit,
+  onDelete,
+  onToggleStatus,
+}: ProductsTableProps) {
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="gap-0 overflow-hidden">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border/50 hover:bg-transparent bg-muted/30">
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Product
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Category
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Price
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Stock
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Status
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Created
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium text-right">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <AnimatePresence mode="popLayout">
+                  {products.map((product, i) => (
+                    <motion.tr
+                      key={product.id}
+                      custom={i}
+                      variants={rowVariants}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      className="border-b border-border/30 hover:bg-muted/30 transition-colors"
+                    >
+                      {/* Product Name + Thumbnail */}
+                      <TableCell>
+                        <div className="flex items-center gap-3 min-w-[200px]">
+                          <div className="h-9 w-9 rounded-lg bg-muted/70 border border-border/50 shrink-0 flex items-center justify-center overflow-hidden">
+                            {product.imageUrl ? (
+                              <img
+                                src={product.imageUrl}
+                                alt={product.name}
+                                className="h-full w-full object-cover"
+                                onError={(e) => {
+                                  const target = e.target as HTMLImageElement
+                                  target.style.display = "none"
+                                  const parent = target.parentElement
+                                  if (parent) {
+                                    parent.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`
+                                  }
+                                }}
+                              />
+                            ) : (
+                              <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-foreground truncate max-w-[220px]">
+                              {product.name}
+                            </p>
+                            {product.description && (
+                              <p className="text-xs text-muted-foreground truncate max-w-[220px] mt-0.5">
+                                {product.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      {/* Category */}
+                      <TableCell>
+                        {product.category ? (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] font-medium bg-muted/70 text-muted-foreground border-border/50"
+                          >
+                            {product.category}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground/50">—</span>
+                        )}
+                      </TableCell>
+
+                      {/* Price */}
+                      <TableCell>
+                        <span className="text-sm font-semibold text-foreground">
+                          {formatPrice(product.price, product.currency)}
+                        </span>
+                      </TableCell>
+
+                      {/* Stock */}
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-foreground">
+                            {product.stockQuantity}
+                          </span>
+                          {product.stockQuantity > 0 && product.stockQuantity <= 10 && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] font-medium gap-1 bg-amber-500/10 text-amber-400 border-amber-500/25"
+                            >
+                              <AlertTriangle className="h-3 w-3" />
+                              Low
+                            </Badge>
+                          )}
+                          {product.stockQuantity === 0 && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] font-medium gap-1 bg-rose-500/10 text-rose-400 border-rose-500/25"
+                            >
+                              <AlertTriangle className="h-3 w-3" />
+                              Out
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      {/* Status */}
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-medium gap-1 ${
+                            product.status === "active"
+                              ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
+                              : "bg-muted/50 text-muted-foreground border-border/50"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              product.status === "active"
+                                ? "bg-emerald-400"
+                                : "bg-muted-foreground/40"
+                            }`}
+                          />
+                          {product.status === "active" ? "Active" : "Inactive"}
+                        </Badge>
+                      </TableCell>
+
+                      {/* Created Date */}
+                      <TableCell>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDate(product.createdAt)}
+                        </span>
+                      </TableCell>
+
+                      {/* Actions */}
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 hover:bg-muted/70"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                              <span className="sr-only">Actions</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem
+                              onClick={() => onEdit(product)}
+                              className="gap-2 cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => onToggleStatus(product)}
+                              className="gap-2 cursor-pointer"
+                            >
+                              {product.status === "active" ? (
+                                <>
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                  Deactivate
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="h-3.5 w-3.5" />
+                                  Activate
+                                </>
+                              )}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={() => onDelete(product)}
+                              className="gap-2 cursor-pointer text-rose-400 focus:text-rose-400 focus:bg-rose-500/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </motion.tr>
+                  ))}
+                </AnimatePresence>
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+// ── Delete Confirmation Dialog ─────────────────────────────────
+
+interface DeleteDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  product: Product | null
+  onConfirm: () => void
+  deleting: boolean
+}
+
+function DeleteDialog({
+  open,
+  onOpenChange,
+  product,
+  onConfirm,
+  deleting,
+}: DeleteDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-rose-500/10 text-rose-400">
+              <Trash2 className="h-4 w-4" />
+            </div>
+            Delete Product
+          </DialogTitle>
+          <DialogDescription>
+            Are you sure you want to delete{" "}
+            <span className="font-semibold text-foreground">
+              &quot;{product?.name}&quot;
+            </span>
+            ? This action cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={deleting}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={onConfirm}
+            disabled={deleting}
+          >
+            {deleting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Deleting...
+              </>
+            ) : (
+              <>
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Main Component ─────────────────────────────────────────────
+
+export function ProductsView() {
+  const [products, setProducts] = useState<Product[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState("all")
+
+  // Dialog states
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null)
+  const [formData, setFormData] = useState<ProductFormData>(EMPTY_FORM)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  // ── Fetch products ───────────────────────────────────────────
+  const fetchProducts = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/api/products")
+      if (!res.ok) throw new Error(`Server returned ${res.status}`)
+      const data = await res.json()
+      setProducts(Array.isArray(data) ? data : data.products || [])
+    } catch (err) {
+      console.error("Failed to fetch products:", err)
+      toast.error("Failed to load products")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchProducts()
+  }, [fetchProducts])
+
+  // ── Derived data ─────────────────────────────────────────────
+  const categories = useMemo(() => {
+    const cats = new Set<string>()
+    products.forEach((p) => {
+      if (p.category && p.category.trim()) cats.add(p.category.trim())
+    })
+    return Array.from(cats).sort()
+  }, [products])
+
+  const filteredProducts = useMemo(() => {
+    let result = products
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      result = result.filter((p) =>
+        p.name.toLowerCase().includes(q)
+      )
+    }
+    if (categoryFilter !== "all") {
+      result = result.filter(
+        (p) => p.category && p.category.trim() === categoryFilter
+      )
+    }
+    return result
+  }, [products, searchQuery, categoryFilter])
+
+  // ── Handlers ─────────────────────────────────────────────────
+  const handleOpenAdd = () => {
+    setEditingProduct(null)
+    setFormData(EMPTY_FORM)
+    setDialogOpen(true)
+  }
+
+  const handleOpenEdit = (product: Product) => {
+    setEditingProduct(product)
+    setFormData({
+      name: product.name,
+      description: product.description || "",
+      price: String(product.price),
+      currency: product.currency,
+      category: product.category || "",
+      imageUrl: product.imageUrl || "",
+      stockQuantity: String(product.stockQuantity),
+    })
+    setDialogOpen(true)
+  }
+
+  const handleSubmit = async () => {
+    if (!formData.name.trim() || !formData.price) return
+    setSaving(true)
+    try {
+      const body = {
+        name: formData.name.trim(),
+        description: formData.description.trim() || null,
+        price: parseFloat(formData.price),
+        currency: formData.currency,
+        category: formData.category.trim() || null,
+        imageUrl: formData.imageUrl.trim() || null,
+        stockQuantity: parseInt(formData.stockQuantity, 10) || 0,
+      }
+
+      if (editingProduct) {
+        const res = await fetch(`/api/products?id=${editingProduct.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error("Failed to update product")
+        toast.success("Product updated successfully")
+      } else {
+        const res = await fetch("/api/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error("Failed to create product")
+        toast.success("Product added successfully")
+      }
+
+      setDialogOpen(false)
+      setEditingProduct(null)
+      setFormData(EMPTY_FORM)
+      fetchProducts()
+    } catch (err) {
+      console.error("Failed to save product:", err)
+      toast.error(
+        editingProduct ? "Failed to update product" : "Failed to add product"
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingProduct) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/products?id=${deletingProduct.id}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) throw new Error("Failed to delete product")
+      toast.success("Product deleted successfully")
+      setDeleteDialogOpen(false)
+      setDeletingProduct(null)
+      fetchProducts()
+    } catch (err) {
+      console.error("Failed to delete product:", err)
+      toast.error("Failed to delete product")
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleToggleStatus = async (product: Product) => {
+    const newStatus = product.status === "active" ? "inactive" : "active"
+    try {
+      const res = await fetch(`/api/products?id=${product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      })
+      if (!res.ok) throw new Error("Failed to update status")
+      toast.success(
+        `Product ${newStatus === "active" ? "activated" : "deactivated"}`
+      )
+      fetchProducts()
+    } catch (err) {
+      console.error("Failed to toggle status:", err)
+      toast.error("Failed to update product status")
+    }
+  }
+
+  const handleClearFilters = () => {
+    setSearchQuery("")
+    setCategoryFilter("all")
+  }
+
+  // ── Loading state ────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-8 w-8 rounded-lg" />
+            <Skeleton className="h-6 w-28" />
+          </div>
+          <Skeleton className="h-9 w-32 rounded-md" />
+        </div>
+        <FilterBarSkeleton />
+        <TableSkeleton />
+      </div>
+    )
+  }
+
+  const hasNoProducts = products.length === 0
+  const hasNoResults = !hasNoProducts && filteredProducts.length === 0
+
+  return (
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
+      {/* Header */}
+      <motion.div
+        variants={itemVariants}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400">
+            <Package className="h-5 w-5" />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight">Products</h1>
+            <Badge
+              variant="secondary"
+              className="text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+            >
+              {products.length}
+            </Badge>
+          </div>
+        </div>
+        <Button
+          onClick={handleOpenAdd}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto"
+        >
+          <Plus className="h-4 w-4" />
+          Add Product
+        </Button>
+      </motion.div>
+
+      {/* Filter Bar */}
+      {!hasNoProducts && (
+        <FilterBar
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          categoryFilter={categoryFilter}
+          setCategoryFilter={setCategoryFilter}
+          categories={categories}
+          totalProducts={products.length}
+          filteredCount={filteredProducts.length}
+        />
+      )}
+
+      {/* Empty State */}
+      {hasNoProducts && <EmptyState onAdd={handleOpenAdd} />}
+
+      {/* No Results */}
+      {hasNoResults && <NoResults onClear={handleClearFilters} />}
+
+      {/* Products Table */}
+      {!hasNoProducts && !hasNoResults && (
+        <ProductsTable
+          products={filteredProducts}
+          onEdit={handleOpenEdit}
+          onDelete={(p) => {
+            setDeletingProduct(p)
+            setDeleteDialogOpen(true)
+          }}
+          onToggleStatus={handleToggleStatus}
+        />
+      )}
+
+      {/* Add/Edit Dialog */}
+      <ProductDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        formData={formData}
+        setFormData={setFormData}
+        onSubmit={handleSubmit}
+        isEditing={!!editingProduct}
+        saving={saving}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        product={deletingProduct}
+        onConfirm={handleConfirmDelete}
+        deleting={deleting}
+      />
+    </motion.div>
+  )
+}

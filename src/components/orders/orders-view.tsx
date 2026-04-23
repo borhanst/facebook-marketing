@@ -1,0 +1,2042 @@
+"use client"
+
+import { useEffect, useState, useCallback, useMemo } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import { toast } from "sonner"
+import {
+  ShoppingCart,
+  Plus,
+  Search,
+  Trash2,
+  Eye,
+  MoreHorizontal,
+  Filter,
+  Loader2,
+  X,
+  Clock,
+  Package,
+  Truck,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  RefreshCcw,
+  Banknote,
+  CreditCard,
+  Phone,
+  DollarSign,
+  MapPin,
+  Weight,
+  Send,
+  ChevronDown,
+  ClipboardList,
+  BadgeCheck,
+  User,
+} from "lucide-react"
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+
+// ── Types ──────────────────────────────────────────────────────
+
+interface OrderProduct {
+  id: string
+  name: string
+  price: number
+  currency: string
+}
+
+interface Order {
+  id: string
+  customerName: string
+  customerPhone: string
+  customerAddress: string
+  productId: string | null
+  quantity: number
+  totalPrice: number
+  currency: string
+  status: string
+  paymentStatus: string
+  paymentMethod: string | null
+  paymentNote: string | null
+  note: string | null
+  createdAt: string
+  updatedAt: string
+  product?: OrderProduct | null
+}
+
+interface OrderFormData {
+  customerName: string
+  customerPhone: string
+  customerAddress: string
+  productId: string
+  quantity: string
+  unitPrice: string
+  note: string
+  paymentMethod: string
+  paymentNote: string
+}
+
+interface CourierFormData {
+  deliveryAddress: string
+  deliveryArea: string
+  deliveryCity: string
+  codAmount: string
+  weight: string
+}
+
+interface ConfirmPaymentData {
+  amount: string
+  method: string
+}
+
+const EMPTY_ORDER_FORM: OrderFormData = {
+  customerName: "",
+  customerPhone: "",
+  customerAddress: "",
+  productId: "",
+  quantity: "1",
+  unitPrice: "0",
+  note: "",
+  paymentMethod: "cod",
+  paymentNote: "",
+}
+
+const EMPTY_COURIER_FORM: CourierFormData = {
+  deliveryAddress: "",
+  deliveryArea: "",
+  deliveryCity: "",
+  codAmount: "0",
+  weight: "0.5",
+}
+
+const EMPTY_PAYMENT_DATA: ConfirmPaymentData = {
+  amount: "0",
+  method: "",
+}
+
+type OrderStatus = "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled"
+type PaymentStatusType = "pending" | "paid" | "confirmed" | "partial"
+
+const ORDER_STATUSES: { value: OrderStatus; label: string }[] = [
+  { value: "pending", label: "Pending" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "processing", label: "Processing" },
+  { value: "shipped", label: "Shipped" },
+  { value: "delivered", label: "Delivered" },
+  { value: "cancelled", label: "Cancelled" },
+]
+
+const PAYMENT_METHODS = [
+  { value: "bkash", label: "bKash" },
+  { value: "nagad", label: "Nagad" },
+  { value: "cod", label: "Cash on Delivery" },
+  { value: "bank", label: "Bank Transfer" },
+]
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  BDT: "\u09F3",
+  USD: "$",
+  EUR: "\u20AC",
+}
+
+// ── Animation variants ─────────────────────────────────────────
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.07, delayChildren: 0.05 },
+  },
+}
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 340, damping: 24 },
+  },
+}
+
+const rowVariants = {
+  hidden: { opacity: 0, x: -12 },
+  visible: (i: number) => ({
+    opacity: 1,
+    x: 0,
+    transition: { delay: i * 0.04, type: "spring", stiffness: 300, damping: 24 },
+  }),
+  exit: { opacity: 0, x: 12, transition: { duration: 0.2 } },
+}
+
+// ── Helpers ────────────────────────────────────────────────────
+
+function formatCurrency(amount: number, currency: string = "BDT"): string {
+  const symbol = CURRENCY_SYMBOLS[currency] || currency
+  return `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+}
+
+function formatDate(dateStr: string): string {
+  const date = new Date(dateStr)
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  })
+}
+
+function formatDateTime(dateStr: string): string {
+  const date = new Date(dateStr)
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+function truncateId(id: string): string {
+  return id.length > 8 ? `${id.slice(0, 8)}...` : id
+}
+
+function orderStatusConfig(status: string) {
+  switch (status) {
+    case "pending":
+      return {
+        label: "Pending",
+        className: "bg-amber-500/15 text-amber-400 border-amber-500/25",
+        icon: Clock,
+      }
+    case "confirmed":
+      return {
+        label: "Confirmed",
+        className: "bg-sky-500/15 text-sky-400 border-sky-500/25",
+        icon: CheckCircle2,
+      }
+    case "processing":
+      return {
+        label: "Processing",
+        className: "bg-violet-500/15 text-violet-400 border-violet-500/25",
+        icon: RefreshCcw,
+      }
+    case "shipped":
+      return {
+        label: "Shipped",
+        className: "bg-blue-500/15 text-blue-400 border-blue-500/25",
+        icon: Truck,
+      }
+    case "delivered":
+      return {
+        label: "Delivered",
+        className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+        icon: CheckCircle2,
+      }
+    case "cancelled":
+      return {
+        label: "Cancelled",
+        className: "bg-rose-500/15 text-rose-400 border-rose-500/25",
+        icon: XCircle,
+      }
+    default:
+      return {
+        label: status,
+        className: "bg-muted/50 text-muted-foreground border-border/50",
+        icon: AlertCircle,
+      }
+  }
+}
+
+function paymentStatusConfig(status: string) {
+  switch (status) {
+    case "pending":
+      return {
+        label: "Pending",
+        className: "bg-amber-500/15 text-amber-400 border-amber-500/25",
+      }
+    case "paid":
+      return {
+        label: "Paid",
+        className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+      }
+    case "confirmed":
+      return {
+        label: "Confirmed",
+        className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+      }
+    case "partial":
+      return {
+        label: "Partial",
+        className: "bg-orange-500/15 text-orange-400 border-orange-500/25",
+      }
+    default:
+      return {
+        label: status,
+        className: "bg-muted/50 text-muted-foreground border-border/50",
+      }
+  }
+}
+
+function paymentMethodLabel(method: string | null): string {
+  switch (method) {
+    case "bkash":
+      return "bKash"
+    case "nagad":
+      return "Nagad"
+    case "cod":
+      return "Cash on Delivery"
+    case "bank":
+      return "Bank Transfer"
+    default:
+      return method || "N/A"
+  }
+}
+
+// ── Skeleton loaders ──────────────────────────────────────────
+
+function StatsRowSkeleton() {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Card key={i} className="gap-4 py-4">
+          <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-8 w-8 rounded-lg" />
+          </CardHeader>
+          <CardContent className="pt-0">
+            <Skeleton className="h-7 w-12" />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function FilterBarSkeleton() {
+  return (
+    <div className="flex flex-col sm:flex-row gap-3">
+      <Skeleton className="h-9 flex-1 rounded-md" />
+      <Skeleton className="h-9 w-40 rounded-md" />
+      <Skeleton className="h-9 w-40 rounded-md" />
+    </div>
+  )
+}
+
+function TableSkeleton() {
+  return (
+    <Card className="gap-0 overflow-hidden">
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <div className="divide-y divide-border/30">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-4 px-4 py-3">
+                <Skeleton className="h-4 w-20 shrink-0" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-5 w-16 rounded-md" />
+                <Skeleton className="h-5 w-16 rounded-md" />
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-8 w-8 rounded-md" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ── Sub-components ────────────────────────────────────────────
+
+interface StatsRowProps {
+  orders: Order[]
+}
+
+function StatsRow({ orders }: StatsRowProps) {
+  const stats = useMemo(() => {
+    const pending = orders.filter((o) => o.status === "pending").length
+    const processing = orders.filter((o) => o.status === "processing" || o.status === "confirmed").length
+    const shipped = orders.filter((o) => o.status === "shipped").length
+    const delivered = orders.filter((o) => o.status === "delivered").length
+    return { pending, processing, shipped, delivered }
+  }, [orders])
+
+  const cards = [
+    {
+      title: "Pending",
+      value: stats.pending,
+      icon: Clock,
+      iconBgClass: "bg-amber-500/10 text-amber-400",
+    },
+    {
+      title: "Processing",
+      value: stats.processing,
+      icon: RefreshCcw,
+      iconBgClass: "bg-violet-500/10 text-violet-400",
+    },
+    {
+      title: "Shipped",
+      value: stats.shipped,
+      icon: Truck,
+      iconBgClass: "bg-blue-500/10 text-blue-400",
+    },
+    {
+      title: "Delivered",
+      value: stats.delivered,
+      icon: CheckCircle2,
+      iconBgClass: "bg-emerald-500/10 text-emerald-400",
+    },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((card) => {
+          const Icon = card.icon
+          return (
+            <Card key={card.title} className="group gap-4 hover:border-emerald-500/30 transition-colors duration-300 py-4">
+              <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {card.title}
+                </CardDescription>
+                <div
+                  className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${card.iconBgClass}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <span className="text-2xl font-bold tracking-tight">{card.value}</span>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+    </motion.div>
+  )
+}
+
+interface OrderFilterBarProps {
+  searchQuery: string
+  setSearchQuery: (q: string) => void
+  statusFilter: string
+  setStatusFilter: (s: string) => void
+  paymentFilter: string
+  setPaymentFilter: (s: string) => void
+  totalOrders: number
+  filteredCount: number
+}
+
+function OrderFilterBar({
+  searchQuery,
+  setSearchQuery,
+  statusFilter,
+  setStatusFilter,
+  paymentFilter,
+  setPaymentFilter,
+  totalOrders,
+  filteredCount,
+}: OrderFilterBarProps) {
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search orders by name, phone, ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 bg-background/50 h-9"
+          />
+          {searchQuery && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+              onClick={() => setSearchQuery("")}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+        <div className="relative">
+          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-full sm:w-44 pl-9 bg-background/50 h-9">
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              {ORDER_STATUSES.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="relative">
+          <Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Select value={paymentFilter} onValueChange={setPaymentFilter}>
+            <SelectTrigger className="w-full sm:w-44 pl-9 bg-background/50 h-9">
+              <SelectValue placeholder="All Payments" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Payments</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="paid">Paid</SelectItem>
+              <SelectItem value="confirmed">Confirmed</SelectItem>
+              <SelectItem value="partial">Partial</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {searchQuery || statusFilter !== "all" || paymentFilter !== "all" ? (
+        <p className="text-xs text-muted-foreground mt-2">
+          Showing {filteredCount} of {totalOrders} orders
+        </p>
+      ) : null}
+    </motion.div>
+  )
+}
+
+interface EmptyStateProps {
+  onAdd: () => void
+}
+
+function EmptyState({ onAdd }: EmptyStateProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+    >
+      <Card className="py-12 px-6">
+        <CardContent className="flex flex-col items-center gap-4 text-center">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+            <ShoppingCart className="h-8 w-8 text-emerald-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              No orders yet
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+              Start managing your sales by creating your first order. Track every order from placement to delivery.
+            </p>
+          </div>
+          <Button
+            onClick={onAdd}
+            className="mt-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            Create Your First Order
+          </Button>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+interface NoResultsProps {
+  onClear: () => void
+}
+
+function NoResults({ onClear }: NoResultsProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+    >
+      <Card className="py-12 px-6">
+        <CardContent className="flex flex-col items-center gap-4 text-center">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-muted/50 border border-border/50">
+            <Search className="h-8 w-8 text-muted-foreground" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              No orders found
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+              Try adjusting your search or filter criteria to find what you&apos;re looking for.
+            </p>
+          </div>
+          <Button variant="outline" onClick={onClear} className="mt-2">
+            <X className="h-4 w-4" />
+            Clear Filters
+          </Button>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+// ── New Order Dialog ───────────────────────────────────────────
+
+interface NewOrderDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  formData: OrderFormData
+  setFormData: React.Dispatch<React.SetStateAction<OrderFormData>>
+  onSubmit: () => void
+  saving: boolean
+  products: OrderProduct[]
+}
+
+function NewOrderDialog({
+  open,
+  onOpenChange,
+  formData,
+  setFormData,
+  onSubmit,
+  saving,
+  products,
+}: NewOrderDialogProps) {
+  const update = (field: keyof OrderFormData, value: string) => {
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value }
+      // Auto-fill unit price when product selected
+      if (field === "productId" && value) {
+        const product = products.find((p) => p.id === value)
+        if (product) {
+          next.unitPrice = String(product.price)
+        }
+      }
+      return next
+    })
+  }
+
+  const totalPrice =
+    (parseFloat(formData.unitPrice) || 0) * (parseInt(formData.quantity, 10) || 1)
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Plus className="h-4 w-4" />
+            </div>
+            New Order
+          </DialogTitle>
+          <DialogDescription>
+            Create a new order with customer details and product information.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 py-2">
+          {/* Customer Name */}
+          <div className="grid gap-2">
+            <Label htmlFor="customerName">
+              Customer Name <span className="text-rose-400">*</span>
+            </Label>
+            <Input
+              id="customerName"
+              placeholder="Enter customer name"
+              value={formData.customerName}
+              onChange={(e) => update("customerName", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Customer Phone */}
+          <div className="grid gap-2">
+            <Label htmlFor="customerPhone">
+              Customer Phone <span className="text-rose-400">*</span>
+            </Label>
+            <Input
+              id="customerPhone"
+              placeholder="01XXXXXXXXX"
+              value={formData.customerPhone}
+              onChange={(e) => update("customerPhone", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Customer Address */}
+          <div className="grid gap-2">
+            <Label htmlFor="customerAddress">
+              Customer Address <span className="text-rose-400">*</span>
+            </Label>
+            <Textarea
+              id="customerAddress"
+              placeholder="Full delivery address"
+              value={formData.customerAddress}
+              onChange={(e) => update("customerAddress", e.target.value)}
+              rows={2}
+              className="bg-background/50 resize-none"
+            />
+          </div>
+
+          <Separator className="my-1" />
+
+          {/* Select Product */}
+          <div className="grid gap-2">
+            <Label htmlFor="productId">Select Product</Label>
+            <Select value={formData.productId} onValueChange={(v) => update("productId", v)}>
+              <SelectTrigger className="bg-background/50 w-full">
+                <SelectValue placeholder="Choose a product..." />
+              </SelectTrigger>
+              <SelectContent>
+                {products.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name} — {formatCurrency(p.price, p.currency)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Quantity + Unit Price */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input
+                id="quantity"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="1"
+                value={formData.quantity}
+                onChange={(e) => update("quantity", e.target.value)}
+                className="bg-background/50"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="unitPrice">Unit Price</Label>
+              <Input
+                id="unitPrice"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0"
+                value={formData.unitPrice}
+                onChange={(e) => update("unitPrice", e.target.value)}
+                className="bg-background/50"
+              />
+            </div>
+          </div>
+
+          {/* Total Price (auto-calculated) */}
+          <div className="grid gap-2">
+            <Label>Total Price</Label>
+            <div className="flex items-center h-9 px-3 rounded-md border border-border/50 bg-emerald-500/5">
+              <span className="text-sm font-bold text-emerald-400">
+                {formatCurrency(totalPrice)}
+              </span>
+            </div>
+          </div>
+
+          <Separator className="my-1" />
+
+          {/* Note */}
+          <div className="grid gap-2">
+            <Label htmlFor="note">Note</Label>
+            <Textarea
+              id="note"
+              placeholder="Order notes or special instructions..."
+              value={formData.note}
+              onChange={(e) => update("note", e.target.value)}
+              rows={2}
+              className="bg-background/50 resize-none"
+            />
+          </div>
+
+          {/* Payment Method */}
+          <div className="grid gap-2">
+            <Label>Payment Method</Label>
+            <Select value={formData.paymentMethod} onValueChange={(v) => update("paymentMethod", v)}>
+              <SelectTrigger className="bg-background/50 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYMENT_METHODS.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Payment Note */}
+          <div className="grid gap-2">
+            <Label htmlFor="paymentNote">Payment Note</Label>
+            <Input
+              id="paymentNote"
+              placeholder="Transaction ID or reference..."
+              value={formData.paymentNote}
+              onChange={(e) => update("paymentNote", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={onSubmit}
+            disabled={
+              saving ||
+              !formData.customerName.trim() ||
+              !formData.customerPhone.trim() ||
+              !formData.customerAddress.trim()
+            }
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Creating...
+              </>
+            ) : (
+              "Create Order"
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Order Detail Dialog ────────────────────────────────────────
+
+interface OrderDetailDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  order: Order | null
+}
+
+function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps) {
+  if (!order) return null
+
+  const statusConfig = orderStatusConfig(order.status)
+  const StatusIcon = statusConfig.icon
+  const paymentConfig = paymentStatusConfig(order.paymentStatus)
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <ClipboardList className="h-4 w-4" />
+            </div>
+            Order Details
+          </DialogTitle>
+          <DialogDescription>
+            Order {order.id}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          {/* Status Row */}
+          <div className="flex items-center gap-3">
+            <Badge
+              variant="outline"
+              className={`text-[10px] font-medium gap-1 ${statusConfig.className}`}
+            >
+              <StatusIcon className="h-3 w-3" />
+              {statusConfig.label}
+            </Badge>
+            <Badge
+              variant="outline"
+              className={`text-[10px] font-medium ${paymentConfig.className}`}
+            >
+              {paymentConfig.label}
+            </Badge>
+          </div>
+
+          <Separator />
+
+          {/* Customer Info */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Customer Information
+            </h4>
+            <div className="grid gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <User className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className="text-sm font-medium">{order.customerName}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className="text-sm">{order.customerPhone}</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                <span className="text-sm">{order.customerAddress}</span>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Order Info */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Order Information
+            </h4>
+            <div className="grid gap-2">
+              {order.product && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Product</span>
+                  <span className="text-sm font-medium">{order.product.name}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Quantity</span>
+                <span className="text-sm font-medium">{order.quantity}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Total Price</span>
+                <span className="text-sm font-bold text-emerald-400">
+                  {formatCurrency(order.totalPrice, order.currency)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Payment Method</span>
+                <span className="text-sm">{paymentMethodLabel(order.paymentMethod)}</span>
+              </div>
+              {order.paymentNote && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Payment Note</span>
+                  <span className="text-sm">{order.paymentNote}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {order.note && (
+            <>
+              <Separator />
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Note
+                </h4>
+                <p className="text-sm text-foreground/80">{order.note}</p>
+              </div>
+            </>
+          )}
+
+          <Separator />
+
+          {/* Dates */}
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Created</span>
+              <span className="text-xs">{formatDateTime(order.createdAt)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Updated</span>
+              <span className="text-xs">{formatDateTime(order.updatedAt)}</span>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Close
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Create Courier Dialog ──────────────────────────────────────
+
+interface CreateCourierDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  order: Order | null
+  formData: CourierFormData
+  setFormData: React.Dispatch<React.SetStateAction<CourierFormData>>
+  onSubmit: () => void
+  saving: boolean
+}
+
+function CreateCourierDialog({
+  open,
+  onOpenChange,
+  order,
+  formData,
+  setFormData,
+  onSubmit,
+  saving,
+}: CreateCourierDialogProps) {
+  const update = (field: keyof CourierFormData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-blue-500/10 text-blue-400">
+              <Truck className="h-4 w-4" />
+            </div>
+            Create Courier Order
+          </DialogTitle>
+          <DialogDescription>
+            Create a Steadfast courier delivery order for this shipment.
+          </DialogDescription>
+        </DialogHeader>
+
+        {order && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 text-sm">
+            <span className="text-muted-foreground">Order:</span>
+            <span className="font-medium">{order.customerName}</span>
+            <span className="text-muted-foreground mx-1">|</span>
+            <span className="text-emerald-400 font-semibold">
+              {formatCurrency(order.totalPrice, order.currency)}
+            </span>
+          </div>
+        )}
+
+        <div className="grid gap-4 py-2">
+          {/* Delivery Address */}
+          <div className="grid gap-2">
+            <Label htmlFor="courierAddress">
+              Delivery Address <span className="text-rose-400">*</span>
+            </Label>
+            <Textarea
+              id="courierAddress"
+              placeholder="Full delivery address"
+              value={formData.deliveryAddress}
+              onChange={(e) => update("deliveryAddress", e.target.value)}
+              rows={2}
+              className="bg-background/50 resize-none"
+            />
+          </div>
+
+          {/* Area + City */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="courierArea">Delivery Area</Label>
+              <Input
+                id="courierArea"
+                placeholder="e.g. Mirpur"
+                value={formData.deliveryArea}
+                onChange={(e) => update("deliveryArea", e.target.value)}
+                className="bg-background/50"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="courierCity">Delivery City</Label>
+              <Input
+                id="courierCity"
+                placeholder="e.g. Dhaka"
+                value={formData.deliveryCity}
+                onChange={(e) => update("deliveryCity", e.target.value)}
+                className="bg-background/50"
+              />
+            </div>
+          </div>
+
+          {/* COD Amount + Weight */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="codAmount">COD Amount</Label>
+              <Input
+                id="codAmount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={formData.codAmount}
+                onChange={(e) => update("codAmount", e.target.value)}
+                className="bg-background/50"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="weight">Weight (kg)</Label>
+              <Input
+                id="weight"
+                type="number"
+                min="0"
+                step="0.1"
+                value={formData.weight}
+                onChange={(e) => update("weight", e.target.value)}
+                className="bg-background/50"
+              />
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={onSubmit}
+            disabled={saving || !formData.deliveryAddress.trim()}
+            className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Creating...
+              </>
+            ) : (
+              <>
+                <Send className="h-4 w-4" />
+                Create Steadfast Order
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Confirm Payment Dialog ─────────────────────────────────────
+
+interface ConfirmPaymentDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  order: Order | null
+  formData: ConfirmPaymentData
+  setFormData: React.Dispatch<React.SetStateAction<ConfirmPaymentData>>
+  onSubmit: () => void
+  saving: boolean
+}
+
+function ConfirmPaymentDialog({
+  open,
+  onOpenChange,
+  order,
+  formData,
+  setFormData,
+  onSubmit,
+  saving,
+}: ConfirmPaymentDialogProps) {
+  const update = (field: keyof ConfirmPaymentData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <BadgeCheck className="h-4 w-4" />
+            </div>
+            Confirm Payment
+          </DialogTitle>
+          <DialogDescription>
+            {order
+              ? `Confirm payment for order by ${order.customerName}`
+              : "Confirm payment for this order."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 py-2">
+          {order && (
+            <div className="px-3 py-2 rounded-lg bg-muted/50 text-sm">
+              <span className="text-muted-foreground">Order Total:</span>{" "}
+              <span className="font-bold text-emerald-400">
+                {formatCurrency(order.totalPrice, order.currency)}
+              </span>
+            </div>
+          )}
+
+          {/* Amount */}
+          <div className="grid gap-2">
+            <Label htmlFor="paymentAmount">Amount</Label>
+            <Input
+              id="paymentAmount"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="0"
+              value={formData.amount}
+              onChange={(e) => update("amount", e.target.value)}
+              className="bg-background/50"
+            />
+          </div>
+
+          {/* Payment Method */}
+          <div className="grid gap-2">
+            <Label>Payment Method</Label>
+            <Select value={formData.method} onValueChange={(v) => update("method", v)}>
+              <SelectTrigger className="bg-background/50 w-full">
+                <SelectValue placeholder="Select method..." />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYMENT_METHODS.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={onSubmit}
+            disabled={saving || !formData.amount || !formData.method}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Confirming...
+              </>
+            ) : (
+              "Confirm Payment"
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Delete Confirmation Dialog ─────────────────────────────────
+
+interface DeleteDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  order: Order | null
+  onConfirm: () => void
+  deleting: boolean
+}
+
+function DeleteDialog({
+  open,
+  onOpenChange,
+  order,
+  onConfirm,
+  deleting,
+}: DeleteDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-rose-500/10 text-rose-400">
+              <Trash2 className="h-4 w-4" />
+            </div>
+            Delete Order
+          </DialogTitle>
+          <DialogDescription>
+            Are you sure you want to delete the order for{" "}
+            <span className="font-semibold text-foreground">
+              &quot;{order?.customerName}&quot;
+            </span>
+            ? This action cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={deleting}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={onConfirm}
+            disabled={deleting}
+          >
+            {deleting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Deleting...
+              </>
+            ) : (
+              <>
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Update Status Dialog ───────────────────────────────────────
+
+interface UpdateStatusDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  order: Order | null
+  onSubmit: (status: string) => void
+  saving: boolean
+}
+
+function UpdateStatusDialog({
+  open,
+  onOpenChange,
+  order,
+  onSubmit,
+  saving,
+}: UpdateStatusDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-violet-500/10 text-violet-400">
+              <RefreshCcw className="h-4 w-4" />
+            </div>
+            Update Order Status
+          </DialogTitle>
+          <DialogDescription>
+            Change the status for order by{" "}
+            <span className="font-semibold text-foreground">{order?.customerName}</span>.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-2 py-2">
+          {ORDER_STATUSES.map((s) => {
+            const config = orderStatusConfig(s.value)
+            return (
+              <Button
+                key={s.value}
+                variant="outline"
+                className={`justify-start h-11 gap-3 transition-colors ${
+                  order?.status === s.value ? "ring-1 ring-emerald-500/50 bg-emerald-500/5" : ""
+                }`}
+                onClick={() => onSubmit(s.value)}
+                disabled={saving}
+              >
+                <Badge
+                  variant="outline"
+                  className={`text-[10px] font-medium gap-1 shrink-0 ${config.className}`}
+                >
+                  {s.label}
+                </Badge>
+                {order?.status === s.value && (
+                  <span className="text-[10px] text-muted-foreground ml-auto">Current</span>
+                )}
+              </Button>
+            )
+          })}
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            Cancel
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Orders Table ───────────────────────────────────────────────
+
+interface OrdersTableProps {
+  orders: Order[]
+  onView: (order: Order) => void
+  onDelete: (order: Order) => void
+  onUpdateStatus: (order: Order) => void
+  onCreateCourier: (order: Order) => void
+  onConfirmPayment: (order: Order) => void
+}
+
+function OrdersTable({
+  orders,
+  onView,
+  onDelete,
+  onUpdateStatus,
+  onCreateCourier,
+  onConfirmPayment,
+}: OrdersTableProps) {
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="gap-0 overflow-hidden">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border/50 hover:bg-transparent bg-muted/30">
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Order ID
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Customer
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Product
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Qty &times; Price
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Status
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Payment
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium">
+                    Date
+                  </TableHead>
+                  <TableHead className="text-xs text-muted-foreground font-medium text-right">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <AnimatePresence mode="popLayout">
+                  {orders.map((order, i) => {
+                    const statusCfg = orderStatusConfig(order.status)
+                    const StatusIcon = statusCfg.icon
+                    const paymentCfg = paymentStatusConfig(order.paymentStatus)
+
+                    return (
+                      <motion.tr
+                        key={order.id}
+                        custom={i}
+                        variants={rowVariants}
+                        initial="hidden"
+                        animate="visible"
+                        exit="exit"
+                        className="border-b border-border/30 hover:bg-muted/30 transition-colors"
+                      >
+                        {/* Order ID */}
+                        <TableCell>
+                          <span className="text-xs font-mono text-muted-foreground" title={order.id}>
+                            {truncateId(order.id)}
+                          </span>
+                        </TableCell>
+
+                        {/* Customer */}
+                        <TableCell>
+                          <div className="min-w-[140px]">
+                            <p className="text-sm font-medium text-foreground truncate">
+                              {order.customerName}
+                            </p>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                              <Phone className="h-3 w-3" />
+                              {order.customerPhone}
+                            </p>
+                          </div>
+                        </TableCell>
+
+                        {/* Product */}
+                        <TableCell>
+                          <span className="text-sm text-muted-foreground truncate max-w-[160px] block">
+                            {order.product?.name || "N/A"}
+                          </span>
+                        </TableCell>
+
+                        {/* Qty x Price = Total */}
+                        <TableCell>
+                          <div className="space-y-0.5">
+                            <p className="text-xs text-muted-foreground">
+                              {order.quantity} &times; {formatCurrency(order.totalPrice / Math.max(order.quantity, 1), order.currency)}
+                            </p>
+                            <p className="text-sm font-bold text-emerald-400">
+                              {formatCurrency(order.totalPrice, order.currency)}
+                            </p>
+                          </div>
+                        </TableCell>
+
+                        {/* Order Status */}
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-medium gap-1 ${statusCfg.className}`}
+                          >
+                            <StatusIcon className="h-3 w-3" />
+                            {statusCfg.label}
+                          </Badge>
+                        </TableCell>
+
+                        {/* Payment Status */}
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-medium ${paymentCfg.className}`}
+                          >
+                            {paymentCfg.label}
+                          </Badge>
+                        </TableCell>
+
+                        {/* Date */}
+                        <TableCell>
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">
+                            {formatDate(order.createdAt)}
+                          </span>
+                        </TableCell>
+
+                        {/* Actions */}
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 hover:bg-muted/70"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Actions</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                              <DropdownMenuItem
+                                onClick={() => onView(order)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                View Details
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => onUpdateStatus(order)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <RefreshCcw className="h-3.5 w-3.5" />
+                                Update Status
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => onCreateCourier(order)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Truck className="h-3.5 w-3.5" />
+                                Create Courier
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => onConfirmPayment(order)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Banknote className="h-3.5 w-3.5" />
+                                Confirm Payment
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => onDelete(order)}
+                                className="gap-2 cursor-pointer text-rose-400 focus:text-rose-400 focus:bg-rose-500/10"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </motion.tr>
+                    )
+                  })}
+                </AnimatePresence>
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+// ── Main Component ─────────────────────────────────────────────
+
+export function OrdersView() {
+  const [orders, setOrders] = useState<Order[]>([])
+  const [products, setProducts] = useState<OrderProduct[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [paymentFilter, setPaymentFilter] = useState("all")
+
+  // Dialog states
+  const [newOrderDialogOpen, setNewOrderDialogOpen] = useState(false)
+  const [detailDialogOpen, setDetailDialogOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [updateStatusDialogOpen, setUpdateStatusDialogOpen] = useState(false)
+  const [courierDialogOpen, setCourierDialogOpen] = useState(false)
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
+
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [deletingOrder, setDeletingOrder] = useState<Order | null>(null)
+  const [orderFormData, setOrderFormData] = useState<OrderFormData>(EMPTY_ORDER_FORM)
+  const [courierFormData, setCourierFormData] = useState<CourierFormData>(EMPTY_COURIER_FORM)
+  const [paymentData, setPaymentData] = useState<ConfirmPaymentData>(EMPTY_PAYMENT_DATA)
+
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  // ── Fetch orders ────────────────────────────────────────────
+  const fetchOrders = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/api/orders")
+      if (!res.ok) throw new Error(`Server returned ${res.status}`)
+      const data = await res.json()
+      setOrders(Array.isArray(data) ? data : data.orders || [])
+    } catch (err) {
+      console.error("Failed to fetch orders:", err)
+      toast.error("Failed to load orders")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // ── Fetch products for dropdown ─────────────────────────────
+  const fetchProducts = useCallback(async () => {
+    try {
+      const res = await fetch("/api/products")
+      if (!res.ok) return
+      const data = await res.json()
+      const list = Array.isArray(data) ? data : data.products || []
+      setProducts(
+        list.map((p: { id: string; name: string; price: number; currency: string }) => ({
+          id: p.id,
+          name: p.name,
+          price: p.price,
+          currency: p.currency || "BDT",
+        }))
+      )
+    } catch (err) {
+      console.error("Failed to fetch products:", err)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchOrders()
+    fetchProducts()
+  }, [fetchOrders, fetchProducts])
+
+  // ── Derived data ─────────────────────────────────────────────
+  const filteredOrders = useMemo(() => {
+    let result = orders
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      result = result.filter(
+        (o) =>
+          o.customerName.toLowerCase().includes(q) ||
+          o.customerPhone.toLowerCase().includes(q) ||
+          o.id.toLowerCase().includes(q) ||
+          o.product?.name.toLowerCase().includes(q)
+      )
+    }
+    if (statusFilter !== "all") {
+      result = result.filter((o) => o.status === statusFilter)
+    }
+    if (paymentFilter !== "all") {
+      result = result.filter((o) => o.paymentStatus === paymentFilter)
+    }
+    // Sort by newest first
+    return result.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+  }, [orders, searchQuery, statusFilter, paymentFilter])
+
+  // ── Handlers ─────────────────────────────────────────────────
+  const handleOpenNewOrder = () => {
+    setOrderFormData(EMPTY_ORDER_FORM)
+    setNewOrderDialogOpen(true)
+  }
+
+  const handleCreateOrder = async () => {
+    const f = orderFormData
+    if (!f.customerName.trim() || !f.customerPhone.trim() || !f.customerAddress.trim()) return
+
+    setSaving(true)
+    try {
+      const qty = parseInt(f.quantity, 10) || 1
+      const unitPrice = parseFloat(f.unitPrice) || 0
+      const body = {
+        customerName: f.customerName.trim(),
+        customerPhone: f.customerPhone.trim(),
+        customerAddress: f.customerAddress.trim(),
+        productId: f.productId || null,
+        quantity: qty,
+        unitPrice,
+        totalPrice: unitPrice * qty,
+        note: f.note.trim() || null,
+        paymentMethod: f.paymentMethod || null,
+        paymentNote: f.paymentNote.trim() || null,
+      }
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) throw new Error("Failed to create order")
+      toast.success("Order created successfully")
+      setNewOrderDialogOpen(false)
+      setOrderFormData(EMPTY_ORDER_FORM)
+      fetchOrders()
+    } catch (err) {
+      console.error("Failed to create order:", err)
+      toast.error("Failed to create order")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleViewOrder = (order: Order) => {
+    setSelectedOrder(order)
+    setDetailDialogOpen(true)
+  }
+
+  const handleDeleteOrder = (order: Order) => {
+    setDeletingOrder(order)
+    setDeleteDialogOpen(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingOrder) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/orders?id=${deletingOrder.id}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) throw new Error("Failed to delete order")
+      toast.success("Order deleted successfully")
+      setDeleteDialogOpen(false)
+      setDeletingOrder(null)
+      fetchOrders()
+    } catch (err) {
+      console.error("Failed to delete order:", err)
+      toast.error("Failed to delete order")
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleUpdateStatus = (order: Order) => {
+    setSelectedOrder(order)
+    setUpdateStatusDialogOpen(true)
+  }
+
+  const handleConfirmStatusUpdate = async (newStatus: string) => {
+    if (!selectedOrder) return
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/orders?id=${selectedOrder.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      })
+      if (!res.ok) throw new Error("Failed to update status")
+      toast.success(`Order status updated to "${newStatus}"`)
+      setUpdateStatusDialogOpen(false)
+      setSelectedOrder(null)
+      fetchOrders()
+    } catch (err) {
+      console.error("Failed to update status:", err)
+      toast.error("Failed to update order status")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleCreateCourier = (order: Order) => {
+    setSelectedOrder(order)
+    setCourierFormData({
+      deliveryAddress: order.customerAddress,
+      deliveryArea: "",
+      deliveryCity: "",
+      codAmount: String(order.totalPrice),
+      weight: "0.5",
+    })
+    setCourierDialogOpen(true)
+  }
+
+  const handleSubmitCourier = async () => {
+    if (!selectedOrder || !courierFormData.deliveryAddress.trim()) return
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/orders?id=${selectedOrder.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "processing",
+          courier: {
+            deliveryAddress: courierFormData.deliveryAddress.trim(),
+            deliveryArea: courierFormData.deliveryArea.trim() || null,
+            deliveryCity: courierFormData.deliveryCity.trim() || null,
+            codAmount: parseFloat(courierFormData.codAmount) || 0,
+            weight: parseFloat(courierFormData.weight) || 0.5,
+          },
+        }),
+      })
+      if (!res.ok) throw new Error("Failed to create courier order")
+      toast.success("Courier order created successfully")
+      setCourierDialogOpen(false)
+      setSelectedOrder(null)
+      fetchOrders()
+    } catch (err) {
+      console.error("Failed to create courier order:", err)
+      toast.error("Failed to create courier order")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleConfirmPayment = (order: Order) => {
+    setSelectedOrder(order)
+    setPaymentData({
+      amount: String(order.totalPrice),
+      method: order.paymentMethod || "",
+    })
+    setPaymentDialogOpen(true)
+  }
+
+  const handleSubmitPayment = async () => {
+    if (!selectedOrder || !paymentData.amount || !paymentData.method) return
+    setSaving(true)
+    try {
+      const res = await fetch(`/api/orders?id=${selectedOrder.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentStatus: "confirmed",
+          paymentMethod: paymentData.method,
+        }),
+      })
+      if (!res.ok) throw new Error("Failed to confirm payment")
+      toast.success("Payment confirmed successfully")
+      setPaymentDialogOpen(false)
+      setSelectedOrder(null)
+      fetchOrders()
+    } catch (err) {
+      console.error("Failed to confirm payment:", err)
+      toast.error("Failed to confirm payment")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleClearFilters = () => {
+    setSearchQuery("")
+    setStatusFilter("all")
+    setPaymentFilter("all")
+  }
+
+  // ── Loading state ────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-8 w-8 rounded-lg" />
+            <Skeleton className="h-6 w-24" />
+            <Skeleton className="h-5 w-8 rounded-md" />
+          </div>
+          <Skeleton className="h-9 w-32 rounded-md" />
+        </div>
+        <StatsRowSkeleton />
+        <FilterBarSkeleton />
+        <TableSkeleton />
+      </div>
+    )
+  }
+
+  const hasNoOrders = orders.length === 0
+  const hasNoResults = !hasNoOrders && filteredOrders.length === 0
+
+  return (
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
+      {/* Header */}
+      <motion.div
+        variants={itemVariants}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400">
+            <ShoppingCart className="h-5 w-5" />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight">Orders</h1>
+            <Badge
+              variant="secondary"
+              className="text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+            >
+              {orders.length}
+            </Badge>
+          </div>
+        </div>
+        <Button
+          onClick={handleOpenNewOrder}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto"
+        >
+          <Plus className="h-4 w-4" />
+          New Order
+        </Button>
+      </motion.div>
+
+      {/* Stats Row */}
+      {!hasNoOrders && <StatsRow orders={orders} />}
+
+      {/* Filter Bar */}
+      {!hasNoOrders && (
+        <OrderFilterBar
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          paymentFilter={paymentFilter}
+          setPaymentFilter={setPaymentFilter}
+          totalOrders={orders.length}
+          filteredCount={filteredOrders.length}
+        />
+      )}
+
+      {/* Empty State */}
+      {hasNoOrders && <EmptyState onAdd={handleOpenNewOrder} />}
+
+      {/* No Results */}
+      {hasNoResults && <NoResults onClear={handleClearFilters} />}
+
+      {/* Orders Table */}
+      {!hasNoOrders && !hasNoResults && (
+        <OrdersTable
+          orders={filteredOrders}
+          onView={handleViewOrder}
+          onDelete={handleDeleteOrder}
+          onUpdateStatus={handleUpdateStatus}
+          onCreateCourier={handleCreateCourier}
+          onConfirmPayment={handleConfirmPayment}
+        />
+      )}
+
+      {/* New Order Dialog */}
+      <NewOrderDialog
+        open={newOrderDialogOpen}
+        onOpenChange={setNewOrderDialogOpen}
+        formData={orderFormData}
+        setFormData={setOrderFormData}
+        onSubmit={handleCreateOrder}
+        saving={saving}
+        products={products}
+      />
+
+      {/* Order Detail Dialog */}
+      <OrderDetailDialog
+        open={detailDialogOpen}
+        onOpenChange={setDetailDialogOpen}
+        order={selectedOrder}
+      />
+
+      {/* Update Status Dialog */}
+      <UpdateStatusDialog
+        open={updateStatusDialogOpen}
+        onOpenChange={setUpdateStatusDialogOpen}
+        order={selectedOrder}
+        onSubmit={handleConfirmStatusUpdate}
+        saving={saving}
+      />
+
+      {/* Create Courier Dialog */}
+      <CreateCourierDialog
+        open={courierDialogOpen}
+        onOpenChange={setCourierDialogOpen}
+        order={selectedOrder}
+        formData={courierFormData}
+        setFormData={setCourierFormData}
+        onSubmit={handleSubmitCourier}
+        saving={saving}
+      />
+
+      {/* Confirm Payment Dialog */}
+      <ConfirmPaymentDialog
+        open={paymentDialogOpen}
+        onOpenChange={setPaymentDialogOpen}
+        order={selectedOrder}
+        formData={paymentData}
+        setFormData={setPaymentData}
+        onSubmit={handleSubmitPayment}
+        saving={saving}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        order={deletingOrder}
+        onConfirm={handleConfirmDelete}
+        deleting={deleting}
+      />
+    </motion.div>
+  )
+}
