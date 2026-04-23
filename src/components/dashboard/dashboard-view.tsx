@@ -18,8 +18,12 @@ import {
   CheckCircle2,
   AlertCircle,
   XCircle,
+  Truck,
   TrendingUp,
   Sparkles,
+  RefreshCw,
+  CircleDot,
+  FileText,
 } from "lucide-react"
 import {
   Card,
@@ -41,8 +45,24 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart"
+import {
+  Bar,
+  BarChart,
+  XAxis,
+  YAxis,
+  Line,
+  LineChart,
+  CartesianGrid,
+  Cell,
+} from "recharts"
 
-// ── Inline types ──────────────────────────────────────────────
+// ── Types matching the actual API response ──────────────────
 
 interface DashboardStats {
   totalProducts: number
@@ -50,27 +70,40 @@ interface DashboardStats {
   ordersToday: number
   revenueToday: number
   totalComments: number
+  totalOrders: number
+  totalRevenue: number
+}
+
+interface OrderProduct {
+  id: string
+  name: string
 }
 
 interface RecentOrder {
   id: string
-  customer: string
-  product: string
-  amount: number
-  status: "completed" | "pending" | "cancelled"
-  date: string
+  customerName: string
+  customerPhone: string
+  quantity: number
+  totalPrice: number
+  currency: string
+  status: string
+  paymentStatus: string
+  createdAt: string
+  product: OrderProduct | null
 }
 
 interface ActivityItem {
-  id: string
-  type: "order" | "comment" | "post" | "page" | "product"
-  message: string
-  timestamp: string
+  type: string
+  title: string
+  description: string
+  time: string
 }
 
 interface DashboardData {
   stats: DashboardStats
   recentOrders: RecentOrder[]
+  recentComments: Array<Record<string, unknown>>
+  recentPosts: Array<Record<string, unknown>>
   activities: ActivityItem[]
 }
 
@@ -96,64 +129,88 @@ const itemVariants = {
 // ── Helpers ───────────────────────────────────────────────────
 
 function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-  }).format(amount)
+  return `৳${amount.toLocaleString("en-BD")}`
 }
 
-function statusConfig(status: RecentOrder["status"]) {
-  switch (status) {
-    case "completed":
-      return {
-        label: "Completed",
-        className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
-        icon: CheckCircle2,
-      }
-    case "pending":
-      return {
-        label: "Pending",
-        className: "bg-amber-500/15 text-amber-400 border-amber-500/25",
-        icon: Clock,
-      }
-    case "cancelled":
-      return {
-        label: "Cancelled",
-        className: "bg-rose-500/15 text-rose-400 border-rose-500/25",
-        icon: XCircle,
-      }
+function statusConfig(status: string) {
+  const configs: Record<string, { label: string; className: string; icon: React.ElementType }> = {
+    delivered: {
+      label: "Delivered",
+      className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+      icon: CheckCircle2,
+    },
+    completed: {
+      label: "Completed",
+      className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+      icon: CheckCircle2,
+    },
+    shipped: {
+      label: "Shipped",
+      className: "bg-sky-500/15 text-sky-400 border-sky-500/25",
+      icon: Truck,
+    },
+    processing: {
+      label: "Processing",
+      className: "bg-violet-500/15 text-violet-400 border-violet-500/25",
+      icon: RefreshCw,
+    },
+    confirmed: {
+      label: "Confirmed",
+      className: "bg-blue-500/15 text-blue-400 border-blue-500/25",
+      icon: CheckCircle2,
+    },
+    pending: {
+      label: "Pending",
+      className: "bg-amber-500/15 text-amber-400 border-amber-500/25",
+      icon: Clock,
+    },
+    cancelled: {
+      label: "Cancelled",
+      className: "bg-rose-500/15 text-rose-400 border-rose-500/25",
+      icon: XCircle,
+    },
+  }
+  return configs[status] || {
+    label: status,
+    className: "bg-muted/50 text-muted-foreground border-border/50",
+    icon: CircleDot,
   }
 }
 
-function activityIcon(type: ActivityItem["type"]) {
-  switch (type) {
-    case "order":
-      return ShoppingCart
-    case "comment":
-      return MessageSquare
-    case "post":
-      return Wand2
-    case "page":
-      return Facebook
-    case "product":
-      return Package
+function activityIcon(type: string) {
+  const icons: Record<string, React.ElementType> = {
+    order: ShoppingCart,
+    comment: MessageSquare,
+    post: FileText,
+    page: Facebook,
+    product: Package,
   }
+  return icons[type] || AlertCircle
 }
 
-function activityColor(type: ActivityItem["type"]) {
-  switch (type) {
-    case "order":
-      return "bg-emerald-500/15 text-emerald-400"
-    case "comment":
-      return "bg-sky-500/15 text-sky-400"
-    case "post":
-      return "bg-violet-500/15 text-violet-400"
-    case "page":
-      return "bg-blue-500/15 text-blue-400"
-    case "product":
-      return "bg-amber-500/15 text-amber-400"
+function activityColor(type: string) {
+  const colors: Record<string, string> = {
+    order: "bg-emerald-500/15 text-emerald-400",
+    comment: "bg-sky-500/15 text-sky-400",
+    post: "bg-violet-500/15 text-violet-400",
+    page: "bg-blue-500/15 text-blue-400",
+    product: "bg-amber-500/15 text-amber-400",
   }
+  return colors[type] || "bg-muted text-muted-foreground"
+}
+
+function timeAgo(dateStr: string): string {
+  const now = new Date()
+  const date = new Date(dateStr)
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000)
+  if (seconds < 60) return "just now"
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
 }
 
 // ── Skeleton loaders ──────────────────────────────────────────
@@ -178,16 +235,14 @@ function StatsSkeleton() {
 }
 
 function BannerSkeleton() {
-  return (
-    <Skeleton className="h-32 w-full rounded-xl" />
-  )
+  return <Skeleton className="h-36 w-full rounded-xl" />
 }
 
 function QuickActionsSkeleton() {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {Array.from({ length: 4 }).map((_, i) => (
-        <Skeleton key={i} className="h-20 rounded-lg" />
+        <Skeleton key={i} className="h-24 rounded-lg" />
       ))}
     </div>
   )
@@ -293,7 +348,6 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
   return (
     <motion.div variants={itemVariants}>
       <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 md:p-8">
-        {/* Decorative background elements */}
         <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-2xl" />
         <div className="absolute -left-6 -bottom-6 h-32 w-32 rounded-full bg-teal-400/15 blur-xl" />
         <div className="absolute right-1/4 top-1/3 h-20 w-20 rounded-full bg-emerald-400/10 blur-lg" />
@@ -350,7 +404,14 @@ const quickActions = [
   },
 ]
 
-function QuickActions() {
+function QuickActions({ onNavigate }: { onNavigate: (nav: string) => void }) {
+  const navMap: Record<string, string> = {
+    "Connect Page": "pages",
+    "Add Product": "products",
+    "Generate Post": "posts",
+    "Marketing Plan": "marketing",
+  }
+
   return (
     <motion.div variants={itemVariants}>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -360,7 +421,8 @@ function QuickActions() {
             <Button
               key={action.label}
               variant="outline"
-              className={`h-auto flex flex-col items-center gap-2 py-4 px-3 rounded-lg border transition-all duration-200 group ${action.color}`}
+              className={`h-auto flex flex-col items-center gap-2 py-4 px-3 rounded-lg border transition-all duration-200 group cursor-pointer ${action.color}`}
+              onClick={() => onNavigate(navMap[action.label])}
             >
               <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-background/50 group-hover:scale-110 transition-transform">
                 <Icon className="h-5 w-5" />
@@ -384,6 +446,28 @@ interface RecentOrdersProps {
 }
 
 function RecentOrders({ orders }: RecentOrdersProps) {
+  if (orders.length === 0) {
+    return (
+      <motion.div variants={itemVariants}>
+        <Card className="gap-4">
+          <CardHeader>
+            <CardTitle className="text-base">Recent Orders</CardTitle>
+            <CardDescription className="mt-1">Latest transactions across your pages</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col items-center justify-center py-10 text-center">
+              <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
+                <ShoppingCart className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <p className="text-sm text-muted-foreground">No orders yet</p>
+              <p className="text-xs text-muted-foreground mt-1">Orders will appear here once customers place them</p>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+    )
+  }
+
   return (
     <motion.div variants={itemVariants}>
       <Card className="gap-4">
@@ -395,10 +479,6 @@ function RecentOrders({ orders }: RecentOrdersProps) {
                 Latest transactions across your pages
               </CardDescription>
             </div>
-            <Button variant="ghost" size="sm" className="text-emerald-400 hover:text-emerald-300 text-xs gap-1">
-              View All
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -422,7 +502,7 @@ function RecentOrders({ orders }: RecentOrdersProps) {
                       <div className="flex items-center gap-2.5">
                         <Avatar className="h-7 w-7">
                           <AvatarFallback className="bg-muted/70 text-[10px] font-medium text-muted-foreground">
-                            {order.customer
+                            {order.customerName
                               .split(" ")
                               .map((n) => n[0])
                               .join("")
@@ -430,14 +510,14 @@ function RecentOrders({ orders }: RecentOrdersProps) {
                               .slice(0, 2)}
                           </AvatarFallback>
                         </Avatar>
-                        <span className="text-sm font-medium">{order.customer}</span>
+                        <span className="text-sm font-medium">{order.customerName}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {order.product}
+                      {order.product?.name || "N/A"}
                     </TableCell>
                     <TableCell className="text-sm font-semibold">
-                      {formatCurrency(order.amount)}
+                      {formatCurrency(order.totalPrice)}
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -449,7 +529,7 @@ function RecentOrders({ orders }: RecentOrdersProps) {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right text-xs text-muted-foreground">
-                      {order.date}
+                      {timeAgo(order.createdAt)}
                     </TableCell>
                   </TableRow>
                 )
@@ -467,6 +547,25 @@ interface ActivityFeedProps {
 }
 
 function ActivityFeed({ activities }: ActivityFeedProps) {
+  if (activities.length === 0) {
+    return (
+      <motion.div variants={itemVariants}>
+        <Card className="gap-4">
+          <CardHeader>
+            <CardTitle className="text-base">Recent Activity</CardTitle>
+            <CardDescription className="mt-1">Your latest actions and updates</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col items-center justify-center py-10 text-center">
+              <Clock className="h-8 w-8 text-muted-foreground/40 mb-3" />
+              <p className="text-sm text-muted-foreground">No recent activity</p>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+    )
+  }
+
   return (
     <motion.div variants={itemVariants}>
       <Card className="gap-4">
@@ -489,7 +588,7 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
               const Icon = activityIcon(activity.type)
               const colorClass = activityColor(activity.type)
               return (
-                <div key={activity.id}>
+                <div key={`${activity.type}-${activity.time}-${index}`}>
                   <div className="flex items-start gap-3 py-2.5 group">
                     <div
                       className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 transition-transform group-hover:scale-110 ${colorClass}`}
@@ -498,11 +597,11 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-foreground/90 leading-snug">
-                        {activity.message}
+                        {activity.title}
                       </p>
                       <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        {activity.timestamp}
+                        {timeAgo(activity.time)}
                       </p>
                     </div>
                   </div>
@@ -513,6 +612,166 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
           </div>
         </CardContent>
       </Card>
+    </motion.div>
+  )
+}
+
+// ── Mock chart data ──────────────────────────────────────────
+
+const orderStatusData = [
+  { name: "Pending", value: 8, fill: "var(--color-amber-400)" },
+  { name: "Confirmed", value: 5, fill: "var(--color-sky-400)" },
+  { name: "Processing", value: 12, fill: "var(--color-violet-400)" },
+  { name: "Shipped", value: 15, fill: "var(--color-blue-400)" },
+  { name: "Delivered", value: 45, fill: "var(--color-emerald-400)" },
+]
+
+const revenueTrendData = [
+  { day: "Mon", revenue: 4500 },
+  { day: "Tue", revenue: 3200 },
+  { day: "Wed", revenue: 5800 },
+  { day: "Thu", revenue: 4100 },
+  { day: "Fri", revenue: 7200 },
+  { day: "Sat", revenue: 6300 },
+  { day: "Today", revenue: 2499 },
+]
+
+const orderStatusChartConfig = {
+  value: {
+    label: "Orders",
+  },
+  pending: { label: "Pending", color: "hsl(var(--chart-1))" },
+  confirmed: { label: "Confirmed", color: "hsl(var(--chart-2))" },
+  processing: { label: "Processing", color: "hsl(var(--chart-3))" },
+  shipped: { label: "Shipped", color: "hsl(var(--chart-4))" },
+  delivered: { label: "Delivered", color: "hsl(var(--chart-5))" },
+} satisfies ChartConfig
+
+const revenueChartConfig = {
+  revenue: {
+    label: "Revenue",
+    color: "hsl(160, 84%, 39%)",
+  },
+} satisfies ChartConfig
+
+// ── DashboardCharts component ──────────────────────────────────
+
+function DashboardCharts() {
+  return (
+    <motion.div variants={itemVariants}>
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+          Analytics Overview
+        </h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Order Status Breakdown */}
+          <Card className="gap-4">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base">Order Status Breakdown</CardTitle>
+                  <CardDescription className="mt-1">
+                    Current orders by status
+                  </CardDescription>
+                </div>
+                <Badge variant="secondary" className="text-[10px] font-normal">
+                  {orderStatusData.reduce((sum, d) => sum + d.value, 0)} total
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={orderStatusChartConfig} className="h-[260px] w-full">
+                <BarChart
+                  data={orderStatusData}
+                  layout="vertical"
+                  margin={{ left: 10, right: 20, top: 5, bottom: 5 }}
+                >
+                  <CartesianGrid horizontal={false} strokeDasharray="3 3" />
+                  <YAxis
+                    dataKey="name"
+                    type="category"
+                    tickLine={false}
+                    axisLine={false}
+                    width={80}
+                    tick={{ fontSize: 12 }}
+                  />
+                  <XAxis
+                    type="number"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent hideLabel />}
+                  />
+                  <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={20}>
+                    {orderStatusData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+
+          {/* Revenue Trend */}
+          <Card className="gap-4">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base">Revenue Trend</CardTitle>
+                  <CardDescription className="mt-1">
+                    Last 7 days performance
+                  </CardDescription>
+                </div>
+                <Badge variant="secondary" className="text-[10px] font-normal">
+                  ৳{revenueTrendData.reduce((sum, d) => sum + d.revenue, 0).toLocaleString("en-BD")}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={revenueChartConfig} className="h-[260px] w-full">
+                <LineChart
+                  data={revenueTrendData}
+                  margin={{ left: 10, right: 20, top: 5, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="day"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 12 }}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11 }}
+                    tickFormatter={(v) => `৳${(v / 1000).toFixed(0)}k`}
+                  />
+                  <ChartTooltip
+                    content={
+                      <ChartTooltipContent
+                        formatter={(value) => (
+                          <span>৳{Number(value).toLocaleString("en-BD")}</span>
+                        )}
+                      />
+                    }
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="var(--color-emerald-400)"
+                    strokeWidth={2.5}
+                    dot={{ r: 4, fill: "var(--color-emerald-400)" }}
+                    activeDot={{ r: 6, strokeWidth: 2 }}
+                  />
+                </LineChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </motion.div>
   )
 }
@@ -544,6 +803,12 @@ export function DashboardView() {
     fetchDashboard()
   }, [fetchDashboard])
 
+  // Handle quick action navigation
+  const handleNavigate = useCallback((nav: string) => {
+    // Dispatch a custom event that the main page can listen to
+    window.dispatchEvent(new CustomEvent("navigate", { detail: nav }))
+  }, [])
+
   // ── Error state ────────────────────────────────────────────
   if (error && !data) {
     return (
@@ -565,6 +830,7 @@ export function DashboardView() {
           onClick={fetchDashboard}
           className="mt-2"
         >
+          <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
           Retry
         </Button>
       </motion.div>
@@ -651,8 +917,11 @@ export function DashboardView() {
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
           Quick Actions
         </h2>
-        <QuickActions />
+        <QuickActions onNavigate={handleNavigate} />
       </div>
+
+      {/* Analytics Charts */}
+      <DashboardCharts />
 
       {/* Bottom Section: Orders + Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">

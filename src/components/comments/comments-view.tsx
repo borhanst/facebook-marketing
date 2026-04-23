@@ -55,17 +55,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-// ── Types ──────────────────────────────────────────────────────
+// ── Types matching actual API response ──────────────────────
+
+interface PostRef {
+  id: string
+  title: string
+}
 
 interface Comment {
   id: string
   authorName: string
-  authorAvatarUrl: string | null
-  commentText: string
+  authorId: string
+  content: string
   postId: string
-  postTitle: string
-  sentiment: "positive" | "negative" | "neutral"
-  autoReplied: boolean
+  post: PostRef | null
+  sentiment: string
+  isAutoReplied: boolean
   autoReplyText: string | null
   isOrder: boolean
   createdAt: string
@@ -123,10 +128,11 @@ function formatRelativeTime(dateStr: string): string {
 
 function getAvatarColor(name: string): string {
   const colors = [
+    "bg-rose-500/20 text-rose-400 border-rose-500/30",
     "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
+    "bg-sky-500/20 text-sky-400 border-sky-500/30",
     "bg-amber-500/20 text-amber-400 border-amber-500/30",
     "bg-violet-500/20 text-violet-400 border-violet-500/30",
-    "bg-rose-500/20 text-rose-400 border-rose-500/30",
     "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
     "bg-orange-500/20 text-orange-400 border-orange-500/30",
     "bg-pink-500/20 text-pink-400 border-pink-500/30",
@@ -187,9 +193,9 @@ function HeaderSkeleton() {
         <Skeleton className="h-6 w-28" />
       </div>
       <div className="flex items-center gap-2">
-        <Skeleton className="h-8 w-24 rounded-md" />
-        <Skeleton className="h-8 w-28 rounded-md" />
-        <Skeleton className="h-8 w-24 rounded-md" />
+        <Skeleton className="h-6 w-20" />
+        <Skeleton className="h-6 w-20" />
+        <Skeleton className="h-8 w-8" />
       </div>
     </div>
   )
@@ -198,156 +204,65 @@ function HeaderSkeleton() {
 function FilterBarSkeleton() {
   return (
     <div className="flex flex-col sm:flex-row gap-3">
-      <Skeleton className="h-9 flex-1 rounded-md" />
-      <Skeleton className="h-9 w-40 rounded-md" />
-      <Skeleton className="h-9 w-40 rounded-md" />
-      <Skeleton className="h-9 w-40 rounded-md" />
+      <Skeleton className="h-9 flex-1 max-w-sm" />
+      <Skeleton className="h-9 w-36" />
+      <Skeleton className="h-9 w-36" />
+      <Skeleton className="h-9 w-36" />
     </div>
   )
 }
 
 function CommentCardSkeleton() {
   return (
-    <Card className="gap-0">
-      <CardContent className="p-4 space-y-4">
+    <Card className="gap-0 overflow-hidden">
+      <CardContent className="p-4 space-y-3">
         <div className="flex items-start gap-3">
           <Skeleton className="h-10 w-10 rounded-full shrink-0" />
-          <div className="flex-1 space-y-2">
+          <div className="flex-1 space-y-1.5">
             <div className="flex items-center gap-2">
               <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-4 w-4" />
+              <Skeleton className="h-5 w-16 rounded-md" />
             </div>
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-full max-w-md" />
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 ml-13">
           <Skeleton className="h-5 w-20 rounded-md" />
-          <Skeleton className="h-5 w-20 rounded-md" />
-          <Skeleton className="h-5 w-24 rounded-md" />
-        </div>
-        <div className="flex items-center gap-2 pt-1">
-          <Skeleton className="h-8 w-24 rounded-md" />
-          <Skeleton className="h-8 w-28 rounded-md" />
-          <Skeleton className="h-8 w-32 rounded-md" />
+          <Skeleton className="h-8 w-20" />
+          <Skeleton className="h-8 w-24" />
         </div>
       </CardContent>
     </Card>
   )
 }
 
-function CommentsListSkeleton() {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <CommentCardSkeleton key={i} />
-      ))}
-    </div>
-  )
-}
-
-// ── Empty State ────────────────────────────────────────────────
-
-function EmptyState() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: "spring", stiffness: 300, damping: 24 }}
-      className="flex flex-col items-center justify-center py-16 md:py-24"
-    >
-      <div className="relative mb-8">
-        <div className="flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20">
-          <MessageSquare className="h-10 w-10 text-emerald-400" />
-        </div>
-        <div className="absolute -right-3 -top-3 h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
-          <Bot className="h-4 w-4 text-emerald-400" />
-        </div>
-        <div className="absolute -left-2 -bottom-2 h-6 w-6 rounded-full bg-teal-500/15 border border-teal-500/25" />
-      </div>
-
-      <h3 className="text-lg font-semibold text-foreground mb-2">
-        No Comments Yet
-      </h3>
-      <p className="text-sm text-muted-foreground text-center max-w-sm mb-6 leading-relaxed">
-        Comments from your Facebook posts will appear here. Use auto-reply to
-        respond instantly and convert conversations into orders.
-      </p>
-
-      <Button
-        onClick={() => toast.info("Publish posts to start receiving comments")}
-        className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white gap-2 px-5 shadow-lg shadow-emerald-500/20"
-      >
-        <MessageSquare className="h-4 w-4" />
-        Learn How It Works
-      </Button>
-    </motion.div>
-  )
-}
-
-// ── No Results State ───────────────────────────────────────────
-
-function NoResults({ onClear }: { onClear: () => void }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: "spring", stiffness: 300, damping: 24 }}
-    >
-      <Card className="py-12 px-6">
-        <CardContent className="flex flex-col items-center gap-4 text-center">
-          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-muted/50 border border-border/50">
-            <Search className="h-8 w-8 text-muted-foreground" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-foreground">
-              No comments found
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1 max-w-sm">
-              Try adjusting your search or filter criteria to find what
-              you&apos;re looking for.
-            </p>
-          </div>
-          <Button variant="outline" onClick={onClear} className="mt-2">
-            <X className="h-4 w-4" />
-            Clear Filters
-          </Button>
-        </CardContent>
-      </Card>
-    </motion.div>
-  )
-}
-
-// ── Comment Card ──────────────────────────────────────────────
+// ── Comment Card ─────────────────────────────────────────────
 
 interface CommentCardProps {
   comment: Comment
   onAutoReply: (comment: Comment) => void
+  onMarkOrder: (comment: Comment) => void
   onCreateOrder: (comment: Comment) => void
-  onMarkAsOrder: (comment: Comment) => void
 }
 
-function CommentCard({
-  comment,
-  onAutoReply,
-  onCreateOrder,
-  onMarkAsOrder,
-}: CommentCardProps) {
+function CommentCard({ comment, onAutoReply, onMarkOrder, onCreateOrder }: CommentCardProps) {
   const [expanded, setExpanded] = useState(false)
   const sentConf = sentimentConfig(comment.sentiment)
   const SentIcon = sentConf.icon
   const avatarColor = getAvatarColor(comment.authorName)
   const initial = getInitial(comment.authorName)
+  const postTitle = comment.post?.title || "Unknown Post"
   const truncatedText =
-    comment.commentText.length > 180
-      ? comment.commentText.slice(0, 180) + "..."
-      : comment.commentText
+    comment.content.length > 180
+      ? comment.content.slice(0, 180) + "..."
+      : comment.content
 
   return (
     <motion.div variants={cardHover} initial="rest" whileHover="hover">
       <Card className="gap-0 group hover:border-emerald-500/20 transition-colors duration-300 overflow-hidden relative">
         {/* Auto-replied indicator stripe */}
-        {comment.autoReplied && (
+        {comment.isAutoReplied && (
           <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
         )}
         {/* Order indicator stripe */}
@@ -365,146 +280,92 @@ function CommentCard({
             </Avatar>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-foreground">
-                  {comment.authorName}
+                <span className="text-sm font-semibold">{comment.authorName}</span>
+                <span className="text-xs text-muted-foreground">
+                  on <span className="font-medium text-foreground/70">{postTitle}</span>
                 </span>
-                {comment.isOrder && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] font-medium gap-1 bg-amber-500/15 text-amber-400 border-amber-500/25"
-                  >
-                    <ShoppingCart className="h-3 w-3" />
-                    Order
-                  </Badge>
-                )}
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                on{" "}
-                <span className="font-medium text-muted-foreground/80 truncate max-w-[200px]">
-                  {comment.postTitle}
-                </span>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {formatRelativeTime(comment.createdAt)}
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Badge
-                variant="outline"
-                className={`text-[10px] font-medium gap-1 ${sentConf.className}`}
-              >
-                <SentIcon className="h-3 w-3" />
-                {sentConf.label}
-              </Badge>
-            </div>
+            <Badge variant="outline" className={`text-[10px] font-medium gap-1 shrink-0 ${sentConf.className}`}>
+              <SentIcon className="h-3 w-3" />
+              {sentConf.label}
+            </Badge>
           </div>
 
           {/* Comment text */}
-          <div className="ml-[52px]">
-            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
-              {expanded ? comment.commentText : truncatedText}
+          <div className="ml-13 pl-0">
+            <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
+              {expanded ? comment.content : truncatedText}
             </p>
-            {comment.commentText.length > 180 && (
+            {comment.content.length > 180 && (
               <button
                 onClick={() => setExpanded(!expanded)}
-                className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors mt-1 flex items-center gap-1"
+                className="text-xs text-emerald-400 hover:text-emerald-300 mt-1 font-medium"
               >
                 {expanded ? "Show less" : "Read more"}
               </button>
             )}
           </div>
 
-          {/* Auto-reply section */}
-          {comment.autoReplied && comment.autoReplyText && (
-            <div className="ml-[52px] rounded-lg border border-emerald-500/15 bg-emerald-500/5 p-3 space-y-2">
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center justify-center h-5 w-5 rounded-md bg-emerald-500/15">
-                  <Bot className="h-3 w-3 text-emerald-400" />
+          {/* Auto reply section */}
+          {comment.isAutoReplied && comment.autoReplyText && (
+            <div className="ml-13 pl-0">
+              <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/15 p-3">
+                <div className="flex items-center gap-1.5 mb-1.5">
+                  <Bot className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
+                    Auto-Reply
+                  </span>
                 </div>
-                <span className="text-[10px] font-semibold text-emerald-400 uppercase tracking-wide">
-                  Auto-Reply Sent
-                </span>
-                <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                <p className="text-xs text-foreground/80 leading-relaxed">{comment.autoReplyText}</p>
               </div>
-              <p className="text-xs text-foreground/75 leading-relaxed">
-                {comment.autoReplyText.length > 200
-                  ? comment.autoReplyText.slice(0, 200) + "..."
-                  : comment.autoReplyText}
-              </p>
             </div>
           )}
 
-          <Separator />
+          {/* Actions */}
+          <div className="flex items-center gap-2 ml-13 pl-0 flex-wrap">
+            <Badge
+              variant={comment.isOrder ? "default" : "outline"}
+              className={`text-[10px] cursor-pointer transition-colors ${
+                comment.isOrder
+                  ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
+                  : "hover:bg-amber-500/10 hover:text-amber-400"
+              }`}
+              onClick={() => onMarkOrder(comment)}
+            >
+              <ShoppingCart className="h-3 w-3 mr-1" />
+              {comment.isOrder ? "Order" : "Mark Order"}
+            </Badge>
 
-          {/* Bottom row: date, badges, actions */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 ml-0 sm:ml-[52px]">
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Auto-reply status */}
-              {comment.autoReplied ? (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] font-medium gap-1 bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                >
-                  <Reply className="h-3 w-3" />
-                  Replied
-                </Badge>
-              ) : (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] font-medium gap-1 bg-amber-500/10 text-amber-400 border-amber-500/20"
-                >
-                  <AlertCircle className="h-3 w-3" />
-                  Pending
-                </Badge>
-              )}
-
-              <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {formatRelativeTime(comment.createdAt)}
-              </span>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {/* Mark as Order checkbox */}
-              <div className="flex items-center gap-1.5 mr-1">
-                <Checkbox
-                  checked={comment.isOrder}
-                  onCheckedChange={() => onMarkAsOrder(comment)}
-                  className="data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500"
-                />
-                <Label className="text-[10px] text-muted-foreground cursor-pointer select-none">
-                  Order
-                </Label>
-              </div>
-
+            {comment.isAutoReplied ? (
+              <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+                <CheckCircle2 className="h-3 w-3 mr-1" />
+                Replied
+              </Badge>
+            ) : (
               <Button
-                variant="ghost"
                 size="sm"
-                className="h-7 px-2.5 text-xs gap-1.5 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
+                variant="outline"
+                className="h-6 text-[10px] gap-1 hover:bg-emerald-500/10 hover:text-emerald-400 hover:border-emerald-500/20"
                 onClick={() => onAutoReply(comment)}
-                disabled={comment.autoReplied}
               >
-                {comment.autoReplied ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Replied
-                  </>
-                ) : (
-                  <>
-                    <Bot className="h-3.5 w-3.5" />
-                    Auto Reply
-                  </>
-                )}
+                <Reply className="h-3 w-3" />
+                Auto Reply
               </Button>
+            )}
 
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2.5 text-xs gap-1.5 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
-                onClick={() => onCreateOrder(comment)}
-              >
-                <ShoppingCart className="h-3.5 w-3.5" />
-                Create Order
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-6 text-[10px] gap-1 hover:bg-sky-500/10 hover:text-sky-400 hover:border-sky-500/20"
+              onClick={() => onCreateOrder(comment)}
+            >
+              <Package className="h-3 w-3" />
+              Create Order
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -512,264 +373,133 @@ function CommentCard({
   )
 }
 
-// ── Auto-Reply Dialog ─────────────────────────────────────────
+// ── Auto Reply Dialog ────────────────────────────────────────
 
 interface AutoReplyDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
   comment: Comment | null
-  replyText: string
-  setReplyText: (text: string) => void
-  onSendReply: () => void
-  sending: boolean
-  generating: boolean
+  open: boolean
+  onClose: () => void
 }
 
-function AutoReplyDialog({
-  open,
-  onOpenChange,
-  comment,
-  replyText,
-  setReplyText,
-  onSendReply,
-  sending,
-  generating,
-}: AutoReplyDialogProps) {
-  const sentConf = comment ? sentimentConfig(comment.sentiment) : null
+function AutoReplyDialog({ comment, open, onClose }: AutoReplyDialogProps) {
+  const [replyText, setReplyText] = useState("")
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (comment && open) {
+      setReplyText("")
+    }
+  }, [comment, open])
+
+  const handleSendReply = async () => {
+    if (!comment || !replyText.trim()) return
+    setLoading(true)
+    try {
+      const res = await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reply",
+          commentId: comment.id,
+          replyText: replyText.trim(),
+        }),
+      })
+      if (!res.ok) throw new Error("Failed to send reply")
+      toast.success("Reply sent successfully!")
+      onClose()
+    } catch {
+      toast.error("Failed to send reply")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <Bot className="h-4 w-4" />
-            </div>
-            AI Auto-Reply
+            <Bot className="h-5 w-5 text-emerald-400" />
+            Auto-Reply to Comment
           </DialogTitle>
           <DialogDescription>
-            Review and edit the AI-generated reply before sending.
+            Compose a reply for this comment
           </DialogDescription>
         </DialogHeader>
 
         {comment && (
-          <div className="space-y-4 py-2">
-            {/* Original comment */}
-            <div className="space-y-2">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Original Comment
-              </Label>
-              <div className="rounded-lg border border-border/50 bg-muted/30 p-3 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">
-                    {comment.authorName}
-                  </span>
-                  {sentConf && (
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] font-medium gap-1 ${sentConf.className}`}
-                    >
-                      <sentConf.icon className="h-2.5 w-2.5" />
-                      {sentConf.label}
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-sm text-foreground/80 leading-relaxed">
-                  {comment.commentText}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  on &quot;{comment.postTitle}&quot; &middot;{" "}
-                  {formatRelativeTime(comment.createdAt)}
-                </p>
+          <div className="space-y-4">
+            {/* Original comment context */}
+            <div className="rounded-lg bg-muted/50 border border-border/50 p-3">
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="text-xs font-semibold">{comment.authorName}</span>
+                <Badge variant="outline" className="text-[10px]">
+                  {sentimentConfig(comment.sentiment).label}
+                </Badge>
               </div>
-            </div>
-
-            {/* AI Reply */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-medium flex items-center gap-1.5">
-                  <Sparkles className="h-3 w-3 text-emerald-400" />
-                  AI-Generated Reply
-                </Label>
-                {generating && (
-                  <span className="text-[10px] text-emerald-400 flex items-center gap-1">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    Generating...
-                  </span>
-                )}
-              </div>
-              <Textarea
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                rows={6}
-                placeholder="AI reply will appear here..."
-                className="bg-background/50 resize-none"
-                disabled={generating}
-              />
-            </div>
-          </div>
-        )}
-
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={sending}
-            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={onSendReply}
-            disabled={sending || generating || !replyText.trim()}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm gap-2"
-          >
-            {sending ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Sending...
-              </>
-            ) : (
-              <>
-                <Send className="h-4 w-4" />
-                Send Reply
-              </>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── Create Order Dialog ───────────────────────────────────────
-
-interface CreateOrderDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  comment: Comment | null
-  customerName: string
-  setCustomerName: (name: string) => void
-  customerNote: string
-  setCustomerNote: (note: string) => void
-  productInfo: string
-  setProductInfo: (info: string) => void
-  onCreate: () => void
-  creating: boolean
-}
-
-function CreateOrderDialog({
-  open,
-  onOpenChange,
-  comment,
-  customerName,
-  setCustomerName,
-  customerNote,
-  setCustomerNote,
-  productInfo,
-  setProductInfo,
-  onCreate,
-  creating,
-}: CreateOrderDialogProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-amber-500/10 text-amber-400">
-              <ShoppingCart className="h-4 w-4" />
-            </div>
-            Create Order from Comment
-          </DialogTitle>
-          <DialogDescription>
-            Create a new order using the comment context. Customer info is
-            pre-filled from the comment.
-          </DialogDescription>
-        </DialogHeader>
-
-        {comment && (
-          <div className="space-y-4 py-2">
-            {/* Reference comment */}
-            <div className="rounded-lg border border-border/50 bg-muted/30 p-3 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-foreground">
-                  {comment.authorName}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  {formatRelativeTime(comment.createdAt)}
-                </span>
-              </div>
-              <p className="text-sm text-foreground/80 leading-relaxed line-clamp-2">
-                {comment.commentText}
+              <p className="text-sm text-foreground/80">&quot;{comment.content}&quot;</p>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                on <span className="font-medium">{comment.post?.title || "Unknown Post"}</span> · {formatRelativeTime(comment.createdAt)}
               </p>
             </div>
 
-            {/* Customer Name */}
-            <div className="grid gap-2">
-              <Label htmlFor="order-customer-name">
-                Customer Name <span className="text-rose-400">*</span>
-              </Label>
-              <Input
-                id="order-customer-name"
-                placeholder="Customer name"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="bg-background/50"
-              />
-            </div>
-
-            {/* Product Info */}
-            <div className="grid gap-2">
-              <Label htmlFor="order-product">Product / Item</Label>
-              <Input
-                id="order-product"
-                placeholder="What product is the customer interested in?"
-                value={productInfo}
-                onChange={(e) => setProductInfo(e.target.value)}
-                className="bg-background/50"
-              />
-            </div>
-
-            {/* Note */}
-            <div className="grid gap-2">
-              <Label htmlFor="order-note">Order Note</Label>
+            {/* Reply textarea */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium">Reply Message</Label>
               <Textarea
-                id="order-note"
-                placeholder="Any additional notes about this order..."
-                value={customerNote}
-                onChange={(e) => setCustomerNote(e.target.value)}
-                rows={3}
-                className="bg-background/50 resize-none"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Type your reply or use AI-generated reply..."
+                className="min-h-[100px] text-sm"
               />
             </div>
+
+            {/* AI Generate Reply */}
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full gap-2 text-xs"
+              disabled={loading}
+              onClick={async () => {
+                setLoading(true)
+                try {
+                  const res = await fetch("/api/comments", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "reply",
+                      commentId: comment.id,
+                    }),
+                  })
+                  if (!res.ok) throw new Error("Failed")
+                  const data = await res.json()
+                  setReplyText(data.autoReplyText || "")
+                  toast.success("AI reply generated!")
+                } catch {
+                  toast.error("Failed to generate AI reply")
+                } finally {
+                  setLoading(false)
+                }
+              }}
+            >
+              {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              Generate AI Reply
+            </Button>
           </div>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={creating}
-            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
-          >
+        <DialogFooter className="gap-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            onClick={onCreate}
-            disabled={creating || !customerName.trim()}
-            className="bg-amber-600 hover:bg-amber-700 text-white shadow-sm gap-2"
+            size="sm"
+            className="gap-1.5"
+            onClick={handleSendReply}
+            disabled={loading || !replyText.trim()}
           >
-            {creating ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Creating...
-              </>
-            ) : (
-              <>
-                <Package className="h-4 w-4" />
-                Create Order
-              </>
-            )}
+            <Send className="h-3.5 w-3.5" />
+            Send Reply
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -777,44 +507,136 @@ function CreateOrderDialog({
   )
 }
 
-// ── Main Component ─────────────────────────────────────────────
+// ── Create Order Dialog ──────────────────────────────────────
+
+interface CreateOrderDialogProps {
+  comment: Comment | null
+  open: boolean
+  onClose: () => void
+}
+
+function CreateOrderDialog({ comment, open, onClose }: CreateOrderDialogProps) {
+  const [customerName, setCustomerName] = useState("")
+  const [customerPhone, setCustomerPhone] = useState("")
+  const [customerAddress, setCustomerAddress] = useState("")
+  const [note, setNote] = useState("")
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (comment && open) {
+      setCustomerName(comment.authorName)
+      setCustomerPhone("")
+      setCustomerAddress("")
+      setNote(`From comment: ${comment.content.slice(0, 100)}`)
+    }
+  }, [comment, open])
+
+  const handleSubmit = async () => {
+    if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
+      toast.error("Please fill in all required fields")
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create_order",
+          commentId: comment?.id,
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          customerAddress: customerAddress.trim(),
+          note: note.trim(),
+        }),
+      })
+      if (!res.ok) throw new Error("Failed to create order")
+      toast.success("Order created successfully!")
+      onClose()
+    } catch {
+      toast.error("Failed to create order")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5 text-emerald-400" />
+            Create Order from Comment
+          </DialogTitle>
+          <DialogDescription>
+            Create a new order based on this comment inquiry
+          </DialogDescription>
+        </DialogHeader>
+
+        {comment && (
+          <div className="space-y-4">
+            <div className="rounded-lg bg-muted/50 border border-border/50 p-3">
+              <p className="text-sm text-foreground/80">&quot;{comment.content}&quot;</p>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                — {comment.authorName}
+              </p>
+            </div>
+
+            <div className="grid gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Customer Name *</Label>
+                <Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-9 text-sm" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Phone Number *</Label>
+                <Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="01XXXXXXXXX" className="h-9 text-sm" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Delivery Address *</Label>
+                <Textarea value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Full delivery address" className="min-h-[60px] text-sm" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Note</Label>
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} className="min-h-[60px] text-sm" />
+              </div>
+            </div>
+          </div>
+        )}
+
+        <DialogFooter className="gap-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button size="sm" className="gap-1.5" onClick={handleSubmit} disabled={loading}>
+            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Create Order
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Main Component ───────────────────────────────────────────
 
 export function CommentsView() {
   const [comments, setComments] = useState<Comment[]>([])
   const [loading, setLoading] = useState(true)
-
-  // Filters
-  const [searchQuery, setSearchQuery] = useState("")
+  const [search, setSearch] = useState("")
   const [sentimentFilter, setSentimentFilter] = useState("all")
   const [replyFilter, setReplyFilter] = useState("all")
   const [orderFilter, setOrderFilter] = useState("all")
+  const [autoReplyComment, setAutoReplyComment] = useState<Comment | null>(null)
+  const [createOrderComment, setCreateOrderComment] = useState<Comment | null>(null)
 
-  // Dialog states
-  const [autoReplyDialogOpen, setAutoReplyDialogOpen] = useState(false)
-  const [createOrderDialogOpen, setCreateOrderDialogOpen] = useState(false)
-  const [selectedComment, setSelectedComment] = useState<Comment | null>(null)
-
-  // Auto-reply state
-  const [replyText, setReplyText] = useState("")
-  const [sending, setSending] = useState(false)
-  const [generating, setGenerating] = useState(false)
-
-  // Create order state
-  const [customerName, setCustomerName] = useState("")
-  const [customerNote, setCustomerNote] = useState("")
-  const [productInfo, setProductInfo] = useState("")
-  const [creating, setCreating] = useState(false)
-
-  // ── Fetch comments ───────────────────────────────────────────
   const fetchComments = useCallback(async () => {
     setLoading(true)
     try {
       const res = await fetch("/api/comments")
-      if (!res.ok) throw new Error(`Server returned ${res.status}`)
+      if (!res.ok) throw new Error("Failed to fetch comments")
       const data = await res.json()
-      setComments(Array.isArray(data) ? data : data.comments || [])
-    } catch (err) {
-      console.error("Failed to fetch comments:", err)
+      setComments(data)
+    } catch {
       toast.error("Failed to load comments")
     } finally {
       setLoading(false)
@@ -825,194 +647,71 @@ export function CommentsView() {
     fetchComments()
   }, [fetchComments])
 
-  // ── Stats ────────────────────────────────────────────────────
   const stats = useMemo(() => {
     const total = comments.length
-    const autoReplied = comments.filter((c) => c.autoReplied).length
+    const autoReplied = comments.filter((c) => c.isAutoReplied).length
     const pending = total - autoReplied
     return { total, autoReplied, pending }
   }, [comments])
 
-  // ── Filtered comments ────────────────────────────────────────
-  const filteredComments = useMemo(() => {
-    let result = comments
+  const filtered = useMemo(() => {
+    let result = [...comments]
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase()
+    // Search filter
+    if (search.trim()) {
+      const q = search.toLowerCase()
       result = result.filter(
         (c) =>
+          c.content.toLowerCase().includes(q) ||
           c.authorName.toLowerCase().includes(q) ||
-          c.commentText.toLowerCase().includes(q) ||
-          c.postTitle.toLowerCase().includes(q)
+          (c.post?.title || "").toLowerCase().includes(q)
       )
     }
 
+    // Sentiment filter
     if (sentimentFilter !== "all") {
       result = result.filter((c) => c.sentiment === sentimentFilter)
     }
 
+    // Reply filter
     if (replyFilter === "replied") {
-      result = result.filter((c) => c.autoReplied)
+      result = result.filter((c) => c.isAutoReplied)
     } else if (replyFilter === "not_replied") {
-      result = result.filter((c) => !c.autoReplied)
+      result = result.filter((c) => !c.isAutoReplied)
     }
 
-    if (orderFilter === "order") {
+    // Order filter
+    if (orderFilter === "orders") {
       result = result.filter((c) => c.isOrder)
-    } else if (orderFilter === "non_order") {
+    } else if (orderFilter === "non_orders") {
       result = result.filter((c) => !c.isOrder)
     }
 
     return result
-  }, [comments, searchQuery, sentimentFilter, replyFilter, orderFilter])
+  }, [comments, search, sentimentFilter, replyFilter, orderFilter])
 
-  const hasNoComments = comments.length === 0
-  const hasNoResults = !hasNoComments && filteredComments.length === 0
+  const activeFilterCount = [
+    sentimentFilter !== "all",
+    replyFilter !== "all",
+    orderFilter !== "all",
+  ].filter(Boolean).length
 
-  // ── Handlers ─────────────────────────────────────────────────
-  const handleAutoReply = (comment: Comment) => {
-    setSelectedComment(comment)
-    setReplyText("")
-    setAutoReplyDialogOpen(true)
-
-    // Simulate AI reply generation
-    setGenerating(true)
-    setTimeout(() => {
-      const replies: Record<string, string[]> = {
-        positive: [
-          `Hi ${comment.authorName}! Thank you so much for your kind words! 😊 We're thrilled that you love our product. Feel free to reach out if you need anything else!`,
-          `Thank you ${comment.authorName}! Your feedback means the world to us. We're always here to help. Have a wonderful day! 🙏`,
-          `Hi ${comment.authorName}, thanks for the amazing review! We truly appreciate your support. Don't hesitate to contact us for any queries! ✨`,
-        ],
-        negative: [
-          `Hi ${comment.authorName}, we're sorry to hear about your experience. We'd love to make things right. Could you please send us a direct message with your order details? We'll look into this immediately.`,
-          `Dear ${comment.authorName}, we apologize for any inconvenience caused. Your satisfaction is our top priority. Please message us directly so we can resolve this for you ASAP.`,
-          `Hi ${comment.authorName}, we're truly sorry about this. We take all feedback seriously and want to fix this for you. Please DM us your contact info and we'll get back to you right away.`,
-        ],
-        neutral: [
-          `Hi ${comment.authorName}! Thanks for reaching out. Could you tell us more about what you're looking for? We'd be happy to help you find the perfect product! 😊`,
-          `Hello ${comment.authorName}, thanks for your interest! Feel free to browse our collection and let us know if you have any questions. We're here to help!`,
-          `Hi ${comment.authorName}, thanks for your comment! We'd love to assist you. Please feel free to ask any questions about our products or services.`,
-        ],
-      }
-
-      const sentimentReplies = replies[comment.sentiment] || replies.neutral
-      const randomReply =
-        sentimentReplies[Math.floor(Math.random() * sentimentReplies.length)]
-      setReplyText(randomReply)
-      setGenerating(false)
-    }, 1500)
-  }
-
-  const handleSendReply = async () => {
-    if (!selectedComment || !replyText.trim()) return
-
-    setSending(true)
-    try {
-      const res = await fetch("/api/comments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          commentId: selectedComment.id,
-          replyText: replyText.trim(),
-        }),
-      })
-
-      if (!res.ok) throw new Error("Failed to send reply")
-
-      toast.success("Reply sent successfully!")
-      setAutoReplyDialogOpen(false)
-      setSelectedComment(null)
-      setReplyText("")
-      fetchComments()
-    } catch (err) {
-      console.error("Failed to send reply:", err)
-      toast.error("Failed to send reply. Please try again.")
-    } finally {
-      setSending(false)
-    }
-  }
-
-  const handleMarkAsOrder = async (comment: Comment) => {
+  const handleMarkOrder = async (comment: Comment) => {
+    if (comment.isAutoReplied) return
     try {
       const res = await fetch(`/api/comments?id=${comment.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isOrder: !comment.isOrder }),
       })
-
-      if (!res.ok) throw new Error("Failed to update comment")
-
-      toast.success(
-        comment.isOrder
-          ? "Comment unmarked as order"
-          : "Comment marked as order"
+      if (!res.ok) throw new Error("Failed to update")
+      setComments((prev) =>
+        prev.map((c) => (c.id === comment.id ? { ...c, isOrder: !c.isOrder } : c))
       )
-      fetchComments()
-    } catch (err) {
-      console.error("Failed to mark as order:", err)
-      toast.error("Failed to update comment. Please try again.")
+      toast.success(comment.isOrder ? "Removed order flag" : "Marked as order")
+    } catch {
+      toast.error("Failed to update comment")
     }
-  }
-
-  const handleCreateOrder = (comment: Comment) => {
-    setSelectedComment(comment)
-    setCustomerName(comment.authorName)
-    setCustomerNote(comment.commentText)
-    setProductInfo("")
-    setCreateOrderDialogOpen(true)
-  }
-
-  const handleCreateOrderSubmit = async () => {
-    if (!selectedComment || !customerName.trim()) return
-
-    setCreating(true)
-    try {
-      const res = await fetch("/api/comments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          createOrder: true,
-          commentId: selectedComment.id,
-          customerName: customerName.trim(),
-          productInfo: productInfo.trim() || null,
-          note: customerNote.trim() || null,
-        }),
-      })
-
-      if (!res.ok) throw new Error("Failed to create order")
-
-      toast.success("Order created successfully!")
-      setCreateOrderDialogOpen(false)
-      setSelectedComment(null)
-      setCustomerName("")
-      setCustomerNote("")
-      setProductInfo("")
-      fetchComments()
-    } catch (err) {
-      console.error("Failed to create order:", err)
-      toast.error("Failed to create order. Please try again.")
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  const handleClearFilters = () => {
-    setSearchQuery("")
-    setSentimentFilter("all")
-    setReplyFilter("all")
-    setOrderFilter("all")
-  }
-
-  // ── Loading state ────────────────────────────────────────────
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <HeaderSkeleton />
-        <FilterBarSkeleton />
-        <CommentsListSkeleton />
-      </div>
-    )
   }
 
   return (
@@ -1023,231 +722,162 @@ export function CommentsView() {
       className="space-y-6"
     >
       {/* Header */}
-      <motion.div
-        variants={itemVariants}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400">
-            <MessageSquare className="h-5 w-5" />
+      {loading ? (
+        <HeaderSkeleton />
+      ) : (
+        <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10">
+              <MessageSquare className="h-5 w-5 text-sky-400" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight">Comments</h1>
+              <p className="text-xs text-muted-foreground">
+                Manage and auto-reply to Facebook comments
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Comments</h1>
-            <Badge
-              variant="secondary"
-              className="text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-            >
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="text-[10px] font-normal gap-1">
+              <MessageSquare className="h-3 w-3" />
               {stats.total}
             </Badge>
+            <Badge variant="secondary" className="text-[10px] font-normal gap-1 bg-emerald-500/10 text-emerald-400">
+              <CheckCircle2 className="h-3 w-3" />
+              {stats.autoReplied} Replied
+            </Badge>
+            <Badge variant="secondary" className="text-[10px] font-normal gap-1 bg-amber-500/10 text-amber-400">
+              <Clock className="h-3 w-3" />
+              {stats.pending} Pending
+            </Badge>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={fetchComments}>
+              <RefreshCw className="h-4 w-4" />
+            </Button>
           </div>
-        </div>
+        </motion.div>
+      )}
 
-        <div className="flex items-center gap-2">
-          {/* Stats badges */}
-          <Badge
-            variant="outline"
-            className="text-[11px] font-medium gap-1.5 bg-emerald-500/10 text-emerald-400 border-emerald-500/20 px-2.5 py-1"
-          >
-            <CheckCircle2 className="h-3 w-3" />
-            {stats.autoReplied} Replied
-          </Badge>
-          <Badge
-            variant="outline"
-            className="text-[11px] font-medium gap-1.5 bg-amber-500/10 text-amber-400 border-amber-500/20 px-2.5 py-1"
-          >
-            <AlertCircle className="h-3 w-3" />
-            {stats.pending} Pending
-          </Badge>
-
-          {/* Refresh button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/70"
-            onClick={fetchComments}
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span className="sr-only">Refresh</span>
-          </Button>
-        </div>
-      </motion.div>
-
-      {/* Filter Bar */}
-      {!hasNoComments && (
-        <motion.div variants={itemVariants}>
-          <div className="flex flex-col sm:flex-row gap-3">
-            {/* Search */}
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search comments, authors, posts..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 bg-background/50 h-9"
-              />
-              {searchQuery && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
-                  onClick={() => setSearchQuery("")}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
-              )}
-            </div>
-
-            {/* Sentiment Filter */}
-            <div className="relative">
-              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Select value={sentimentFilter} onValueChange={setSentimentFilter}>
-                <SelectTrigger className="w-full sm:w-40 pl-9 bg-background/50 h-9">
-                  <SelectValue placeholder="All Sentiments" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Sentiments</SelectItem>
-                  <SelectItem value="positive">
-                    <span className="flex items-center gap-2">
-                      <ThumbsUp className="h-3 w-3 text-emerald-400" />
-                      Positive
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="negative">
-                    <span className="flex items-center gap-2">
-                      <ThumbsDown className="h-3 w-3 text-rose-400" />
-                      Negative
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="neutral">
-                    <span className="flex items-center gap-2">
-                      <Minus className="h-3 w-3 text-zinc-400" />
-                      Neutral
-                    </span>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Reply Status Filter */}
-            <Select value={replyFilter} onValueChange={setReplyFilter}>
-              <SelectTrigger className="w-full sm:w-40 bg-background/50 h-9">
-                <SelectValue placeholder="All Replies" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Replies</SelectItem>
-                <SelectItem value="replied">
-                  <span className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3 w-3 text-emerald-400" />
-                    Replied
-                  </span>
-                </SelectItem>
-                <SelectItem value="not_replied">
-                  <span className="flex items-center gap-2">
-                    <AlertCircle className="h-3 w-3 text-amber-400" />
-                    Not Replied
-                  </span>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* Order-related Filter */}
-            <Select value={orderFilter} onValueChange={setOrderFilter}>
-              <SelectTrigger className="w-full sm:w-40 bg-background/50 h-9">
-                <SelectValue placeholder="All Comments" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Comments</SelectItem>
-                <SelectItem value="order">
-                  <span className="flex items-center gap-2">
-                    <ShoppingCart className="h-3 w-3 text-amber-400" />
-                    Order Comments
-                  </span>
-                </SelectItem>
-                <SelectItem value="non_order">
-                  <span className="flex items-center gap-2">
-                    <MessageSquare className="h-3 w-3 text-muted-foreground" />
-                    Non-order
-                  </span>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Filter summary */}
-          {(searchQuery ||
-            sentimentFilter !== "all" ||
-            replyFilter !== "all" ||
-            orderFilter !== "all") && (
-            <div className="flex items-center justify-between mt-2">
-              <p className="text-xs text-muted-foreground">
-                Showing {filteredComments.length} of {comments.length} comments
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                onClick={handleClearFilters}
+      {/* Filter bar */}
+      {loading ? (
+        <FilterBarSkeleton />
+      ) : (
+        <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search comments..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 pl-9 text-sm"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
               >
-                <X className="h-3 w-3 mr-1" />
-                Clear all
-              </Button>
-            </div>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <Select value={sentimentFilter} onValueChange={setSentimentFilter}>
+            <SelectTrigger className="h-9 w-36 text-xs">
+              <Filter className="h-3.5 w-3.5 mr-1.5" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Sentiments</SelectItem>
+              <SelectItem value="positive">Positive</SelectItem>
+              <SelectItem value="negative">Negative</SelectItem>
+              <SelectItem value="neutral">Neutral</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={replyFilter} onValueChange={setReplyFilter}>
+            <SelectTrigger className="h-9 w-36 text-xs">
+              <Reply className="h-3.5 w-3.5 mr-1.5" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Replies</SelectItem>
+              <SelectItem value="replied">Replied</SelectItem>
+              <SelectItem value="not_replied">Not Replied</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={orderFilter} onValueChange={setOrderFilter}>
+            <SelectTrigger className="h-9 w-36 text-xs">
+              <ShoppingCart className="h-3.5 w-3.5 mr-1.5" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Comments</SelectItem>
+              <SelectItem value="orders">Order Comments</SelectItem>
+              <SelectItem value="non_orders">Non-order</SelectItem>
+            </SelectContent>
+          </Select>
+          {activeFilterCount > 0 && (
+            <button
+              onClick={() => {
+                setSentimentFilter("all")
+                setReplyFilter("all")
+                setOrderFilter("all")
+              }}
+              className="text-xs text-emerald-400 hover:text-emerald-300 whitespace-nowrap"
+            >
+              Clear all
+            </button>
           )}
         </motion.div>
       )}
 
-      {/* Empty State */}
-      {hasNoComments && <EmptyState />}
-
-      {/* No Results */}
-      {hasNoResults && <NoResults onClear={handleClearFilters} />}
-
-      {/* Comments List */}
-      {!hasNoComments && !hasNoResults && (
-        <motion.div
-          variants={containerVariants}
-          className="space-y-3 max-h-[calc(100vh-320px)] overflow-y-auto pr-1 custom-scrollbar"
-        >
-          <AnimatePresence>
-            {filteredComments.map((comment) => (
+      {/* Comments list */}
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <CommentCardSkeleton key={i} />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <motion.div variants={itemVariants}>
+          <Card className="gap-4">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
+                <MessageSquare className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <h3 className="text-sm font-semibold">No comments found</h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                {comments.length === 0
+                  ? "Comments will appear here once your posts receive engagement"
+                  : "Try adjusting your filters"}
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
+      ) : (
+        <div className="space-y-3">
+          <AnimatePresence mode="popLayout">
+            {filtered.map((comment) => (
               <motion.div key={comment.id} variants={itemVariants} layout>
                 <CommentCard
                   comment={comment}
-                  onAutoReply={handleAutoReply}
-                  onCreateOrder={handleCreateOrder}
-                  onMarkAsOrder={handleMarkAsOrder}
+                  onAutoReply={setAutoReplyComment}
+                  onMarkOrder={handleMarkOrder}
+                  onCreateOrder={setCreateOrderComment}
                 />
               </motion.div>
             ))}
           </AnimatePresence>
-        </motion.div>
+        </div>
       )}
 
-      {/* Auto-Reply Dialog */}
+      {/* Dialogs */}
       <AutoReplyDialog
-        open={autoReplyDialogOpen}
-        onOpenChange={setAutoReplyDialogOpen}
-        comment={selectedComment}
-        replyText={replyText}
-        setReplyText={setReplyText}
-        onSendReply={handleSendReply}
-        sending={sending}
-        generating={generating}
+        comment={autoReplyComment}
+        open={!!autoReplyComment}
+        onClose={() => setAutoReplyComment(null)}
       />
-
-      {/* Create Order Dialog */}
       <CreateOrderDialog
-        open={createOrderDialogOpen}
-        onOpenChange={setCreateOrderDialogOpen}
-        comment={selectedComment}
-        customerName={customerName}
-        setCustomerName={setCustomerName}
-        customerNote={customerNote}
-        setCustomerNote={setCustomerNote}
-        productInfo={productInfo}
-        setProductInfo={setProductInfo}
-        onCreate={handleCreateOrderSubmit}
-        creating={creating}
+        comment={createOrderComment}
+        open={!!createOrderComment}
+        onClose={() => setCreateOrderComment(null)}
       />
     </motion.div>
   )

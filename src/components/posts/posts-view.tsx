@@ -175,6 +175,7 @@ function formatDate(dateStr: string): string {
 
 function postTypeConfig(type: string) {
   switch (type) {
+    case "product":
     case "product_showcase":
       return {
         label: "Product Showcase",

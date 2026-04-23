@@ -2,7 +2,7 @@
 
 import { Toaster } from "@/components/ui/sonner"
 import { AppSidebar } from "@/components/app-sidebar"
-import { useNavStore } from "@/stores/use-nav-store"
+import { useNavStore, type NavItem } from "@/stores/use-nav-store"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { ThemeProvider } from "next-themes"
 import { useEffect } from "react"
@@ -36,7 +36,15 @@ import {
 import { Header } from "@/components/header"
 
 function MainContent() {
-  const { activeNav } = useNavStore()
+  const { activeNav, setActiveNav } = useNavStore()
+
+  useEffect(() => {
+    const handler = (e: CustomEvent) => {
+      setActiveNav(e.detail as NavItem)
+    }
+    window.addEventListener("navigate", handler)
+    return () => window.removeEventListener("navigate", handler)
+  }, [setActiveNav])
 
   switch (activeNav) {
     case "dashboard":

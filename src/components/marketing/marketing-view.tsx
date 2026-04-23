@@ -150,6 +150,12 @@ function statusConfig(status: MarketingPlan["status"]) {
         className: "bg-muted/50 text-muted-foreground border-border/50",
         dotClass: "bg-muted-foreground/50",
       }
+    default:
+      return {
+        label: status,
+        className: "bg-muted/50 text-muted-foreground border-border/50",
+        dotClass: "bg-muted-foreground/50",
+      }
   }
 }
 
