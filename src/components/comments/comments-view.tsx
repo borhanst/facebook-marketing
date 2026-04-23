@@ -419,7 +419,7 @@ function QuickRepliesBar({ comments, onInsertTemplate }: QuickRepliesBarProps) {
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
             >
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 custom-scrollbar scroll-area-smooth">
                 {QUICK_REPLY_TEMPLATES_EXPANDED.map((template, index) => (
                   <motion.button
                     key={index}

@@ -161,7 +161,7 @@ function PasswordInput({
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="bg-background/50 pr-9"
+          className="bg-background/50 pr-9 input-glow input-glow input-glow"
         />
         <Button
           type="button"
@@ -570,7 +570,7 @@ export function SettingsView() {
               />
             }
           />
-          <Separator className="mx-6" />
+          <hr className="card-section-divider" />
           <CardContent className="grid gap-5 pt-5 pb-6">
             <div className="grid gap-2">
               <Label htmlFor="businessName">Business Name</Label>
@@ -579,7 +579,7 @@ export function SettingsView() {
                 placeholder="Your Business Name"
                 value={settings.businessName}
                 onChange={(e) => update("businessName", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -591,7 +591,7 @@ export function SettingsView() {
                   placeholder="you@business.com"
                   value={settings.businessEmail}
                   onChange={(e) => update("businessEmail", e.target.value)}
-                  className="bg-background/50"
+                  className="bg-background/50 input-glow"
                 />
               </div>
               <div className="grid gap-2">
@@ -602,7 +602,7 @@ export function SettingsView() {
                   placeholder="01XXXXXXXXX"
                   value={settings.phoneNumber}
                   onChange={(e) => update("phoneNumber", e.target.value)}
-                  className="bg-background/50"
+                  className="bg-background/50 input-glow"
                 />
               </div>
             </div>
@@ -614,7 +614,7 @@ export function SettingsView() {
                 value={settings.address}
                 onChange={(e) => update("address", e.target.value)}
                 rows={3}
-                className="bg-background/50 resize-none"
+                className="bg-background/50 resize-none input-glow"
               />
             </div>
           </CardContent>
@@ -635,7 +635,7 @@ export function SettingsView() {
               />
             }
           />
-          <Separator className="mx-6" />
+          <hr className="card-section-divider" />
           <CardContent className="grid gap-5 pt-5 pb-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-2">
@@ -645,7 +645,7 @@ export function SettingsView() {
                   placeholder="Enter your App ID"
                   value={settings.facebookAppId}
                   onChange={(e) => update("facebookAppId", e.target.value)}
-                  className="bg-background/50"
+                  className="bg-background/50 input-glow"
                 />
               </div>
               <PasswordInput
@@ -667,7 +667,7 @@ export function SettingsView() {
                   value={settings.defaultPageAccessToken}
                   onChange={(e) => update("defaultPageAccessToken", e.target.value)}
                   rows={2}
-                  className="bg-background/50 resize-none font-mono text-xs"
+                  className="bg-background/50 resize-none font-mono text-xs input-glow"
                 />
               </div>
             </div>
@@ -679,7 +679,7 @@ export function SettingsView() {
                   value={settings.apiVersion}
                   onValueChange={(v) => update("apiVersion", v)}
                 >
-                  <SelectTrigger className="bg-background/50 w-full">
+                  <SelectTrigger className="bg-background/50 input-glow input-glow w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -720,7 +720,7 @@ export function SettingsView() {
               />
             }
           />
-          <Separator className="mx-6" />
+          <hr className="card-section-divider" />
           <CardContent className="grid gap-5 pt-5 pb-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <PasswordInput
@@ -785,7 +785,7 @@ export function SettingsView() {
               <AutoReplyStatusBadge enabled={settings.enableAutoReply} />
             }
           />
-          <Separator className="mx-6" />
+          <hr className="card-section-divider" />
           <CardContent className="grid gap-5 pt-5 pb-6">
             <SwitchField
               id="enableAutoReply"
@@ -802,7 +802,7 @@ export function SettingsView() {
                   value={settings.replyTone}
                   onValueChange={(v) => update("replyTone", v)}
                 >
-                  <SelectTrigger className="bg-background/50 w-full">
+                  <SelectTrigger className="bg-background/50 input-glow w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -857,7 +857,7 @@ export function SettingsView() {
               <NotificationCountBadge count={enabledNotifications} total={3} />
             }
           />
-          <Separator className="mx-6" />
+          <hr className="card-section-divider" />
           <CardContent className="grid gap-4 pt-5 pb-6">
             <SwitchField
               id="enableEmailNotifications"

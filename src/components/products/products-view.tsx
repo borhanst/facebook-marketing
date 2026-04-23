@@ -280,7 +280,7 @@ function ProductQuickStats({ products }: ProductQuickStatsProps) {
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <span className={`text-2xl font-bold tracking-tight stat-value`}>{card.value}</span>
+                <span className={`text-2xl font-bold tracking-tight stat-value text-emphasis`}>{card.value}</span>
               </CardContent>
             </Card>
           )
@@ -343,7 +343,7 @@ function ProductDialog({
               placeholder="e.g. Wireless Bluetooth Speaker"
               value={formData.name}
               onChange={(e) => update("name", e.target.value)}
-              className="bg-background/50"
+              className="bg-background/50 input-glow"
             />
           </div>
 
@@ -356,7 +356,7 @@ function ProductDialog({
               value={formData.description}
               onChange={(e) => update("description", e.target.value)}
               rows={3}
-              className="bg-background/50 resize-none"
+              className="bg-background/50 resize-none input-glow"
             />
           </div>
 
@@ -374,7 +374,7 @@ function ProductDialog({
                 placeholder="0.00"
                 value={formData.price}
                 onChange={(e) => update("price", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
             <div className="grid gap-2">
@@ -403,7 +403,7 @@ function ProductDialog({
               placeholder="e.g. Electronics, Clothing"
               value={formData.category}
               onChange={(e) => update("category", e.target.value)}
-              className="bg-background/50"
+              className="bg-background/50 input-glow"
             />
           </div>
 
@@ -415,7 +415,7 @@ function ProductDialog({
               placeholder="https://example.com/image.jpg"
               value={formData.imageUrl}
               onChange={(e) => update("imageUrl", e.target.value)}
-              className="bg-background/50"
+              className="bg-background/50 input-glow"
             />
           </div>
 
@@ -674,7 +674,7 @@ function FilterBar({
             placeholder="Search products by name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 bg-background/50 h-9"
+            className="pl-9 bg-background/50 h-9 input-glow"
           />
           {searchQuery && (
             <Button
@@ -690,7 +690,7 @@ function FilterBar({
         <div className="relative">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-full sm:w-48 pl-9 bg-background/50 h-9">
+            <SelectTrigger className="w-full sm:w-48 pl-9 bg-background/50 h-9 input-glow">
               <SelectValue placeholder="All Categories" />
             </SelectTrigger>
             <SelectContent>
@@ -1205,6 +1205,18 @@ function ProductGrid({
 
                 {/* Hover actions overlay */}
                 <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-background/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none group-hover:pointer-events-auto flex justify-end gap-2">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-8 w-8 backdrop-blur-sm hover:bg-emerald-500/20 hover:text-emerald-400"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onDuplicate(product)
+                    }}
+                    title="Duplicate product"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </Button>
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
@@ -1469,15 +1481,6 @@ export function ProductsView() {
     })
   }, [])
 
-  const toggleSelectAll = useCallback(() => {
-    setSelectedProducts((prev) => {
-      if (prev.size === filteredProducts.length) {
-        return new Set()
-      }
-      return new Set(filteredProducts.map((p) => p.id))
-    })
-  }, [filteredProducts])
-
   const clearSelection = useCallback(() => {
     setSelectedProducts(new Set())
   }, [])
@@ -1596,6 +1599,15 @@ export function ProductsView() {
     return result
   }, [products, searchQuery, categoryFilter])
 
+  const toggleSelectAll = useCallback(() => {
+    setSelectedProducts((prev) => {
+      if (prev.size === filteredProducts.length) {
+        return new Set()
+      }
+      return new Set(filteredProducts.map((p) => p.id))
+    })
+  }, [filteredProducts])
+
   // ── Handlers ─────────────────────────────────────────────────
   const handleOpenAdd = () => {
     setEditingProduct(null)
@@ -1617,10 +1629,13 @@ export function ProductsView() {
     setDialogOpen(true)
   }
 
+  const [isDuplicating, setIsDuplicating] = useState(false)
+
   const handleDuplicate = (product: Product) => {
     setEditingProduct(null)
+    setIsDuplicating(true)
     setFormData({
-      name: `${product.name} (Copy)`,
+      name: `${product.name} - Copy`,
       description: product.description || "",
       price: String(product.price),
       currency: product.currency,
@@ -1660,12 +1675,13 @@ export function ProductsView() {
           body: JSON.stringify(body),
         })
         if (!res.ok) throw new Error("Failed to create product")
-        toast.success("Product added successfully")
+        toast.success(isDuplicating ? "Product duplicated successfully" : "Product added successfully")
       }
 
       setDialogOpen(false)
       setEditingProduct(null)
       setFormData(EMPTY_FORM)
+      setIsDuplicating(false)
       fetchProducts()
     } catch (err) {
       console.error("Failed to save product:", err)
@@ -1787,7 +1803,7 @@ export function ProductsView() {
             <Package className="h-5 w-5" />
           </div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Products</h1>
+            <h1 className="text-xl font-bold tracking-tight text-balance">Products</h1>
             <Badge
               variant="secondary"
               className="text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/20"

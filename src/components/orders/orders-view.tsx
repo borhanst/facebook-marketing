@@ -495,7 +495,7 @@ function StatsRow({ orders }: StatsRowProps) {
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <span className="text-2xl font-bold tracking-tight stat-value">{card.value}</span>
+                <span className="text-2xl font-bold tracking-tight stat-value text-emphasis">{card.value}</span>
               </CardContent>
             </Card>
           )
@@ -634,7 +634,7 @@ function OrderFilterBar({
         <div className="relative">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-44 pl-9 bg-background/50 h-9">
+            <SelectTrigger className="w-full sm:w-44 pl-9 bg-background/50 input-glow h-9">
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -650,7 +650,7 @@ function OrderFilterBar({
         <div className="relative">
           <Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Select value={paymentFilter} onValueChange={setPaymentFilter}>
-            <SelectTrigger className="w-full sm:w-44 pl-9 bg-background/50 h-9">
+            <SelectTrigger className="w-full sm:w-44 pl-9 bg-background/50 input-glow h-9">
               <SelectValue placeholder="All Payments" />
             </SelectTrigger>
             <SelectContent>
@@ -666,7 +666,7 @@ function OrderFilterBar({
         <div className="relative">
           <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Select value={dateFilter} onValueChange={(val) => { setDateFilter(val); if (val !== "custom") { setCustomDateFrom(""); setCustomDateTo("") } }}>
-            <SelectTrigger className="w-full sm:w-40 pl-9 bg-background/50 h-9">
+            <SelectTrigger className="w-full sm:w-40 pl-9 bg-background/50 input-glow h-9">
               <SelectValue placeholder="All Time" />
             </SelectTrigger>
             <SelectContent>
@@ -870,7 +870,7 @@ function NewOrderDialog({
               placeholder="Enter customer name"
               value={formData.customerName}
               onChange={(e) => update("customerName", e.target.value)}
-              className="bg-background/50"
+              className="bg-background/50 input-glow"
             />
           </div>
 
@@ -884,7 +884,7 @@ function NewOrderDialog({
               placeholder="01XXXXXXXXX"
               value={formData.customerPhone}
               onChange={(e) => update("customerPhone", e.target.value)}
-              className="bg-background/50"
+              className="bg-background/50 input-glow"
             />
           </div>
 
@@ -899,17 +899,17 @@ function NewOrderDialog({
               value={formData.customerAddress}
               onChange={(e) => update("customerAddress", e.target.value)}
               rows={2}
-              className="bg-background/50 resize-none"
+              className="bg-background/50 resize-none input-glow"
             />
           </div>
 
-          <Separator className="my-1" />
+          <hr className="card-section-divider" />
 
           {/* Select Product */}
           <div className="grid gap-2">
             <Label htmlFor="productId">Select Product</Label>
             <Select value={formData.productId} onValueChange={(v) => update("productId", v)}>
-              <SelectTrigger className="bg-background/50 w-full">
+              <SelectTrigger className="bg-background/50 input-glow input-glow input-glow w-full">
                 <SelectValue placeholder="Choose a product..." />
               </SelectTrigger>
               <SelectContent>
@@ -934,7 +934,7 @@ function NewOrderDialog({
                 placeholder="1"
                 value={formData.quantity}
                 onChange={(e) => update("quantity", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
             <div className="grid gap-2">
@@ -947,7 +947,7 @@ function NewOrderDialog({
                 placeholder="0"
                 value={formData.unitPrice}
                 onChange={(e) => update("unitPrice", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
           </div>
@@ -962,7 +962,7 @@ function NewOrderDialog({
             </div>
           </div>
 
-          <Separator className="my-1" />
+          <hr className="card-section-divider" />
 
           {/* Note */}
           <div className="grid gap-2">
@@ -973,7 +973,7 @@ function NewOrderDialog({
               value={formData.note}
               onChange={(e) => update("note", e.target.value)}
               rows={2}
-              className="bg-background/50 resize-none"
+              className="bg-background/50 resize-none input-glow"
             />
           </div>
 
@@ -981,7 +981,7 @@ function NewOrderDialog({
           <div className="grid gap-2">
             <Label>Payment Method</Label>
             <Select value={formData.paymentMethod} onValueChange={(v) => update("paymentMethod", v)}>
-              <SelectTrigger className="bg-background/50 w-full">
+              <SelectTrigger className="bg-background/50 input-glow input-glow input-glow w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1002,7 +1002,7 @@ function NewOrderDialog({
               placeholder="Transaction ID or reference..."
               value={formData.paymentNote}
               onChange={(e) => update("paymentNote", e.target.value)}
-              className="bg-background/50"
+              className="bg-background/50 input-glow"
             />
           </div>
         </div>
@@ -1450,7 +1450,7 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
               value={orderNotes}
               onChange={(e) => setOrderNotes(e.target.value)}
               rows={3}
-              className="bg-background/50 resize-none text-sm"
+              className="bg-background/50 resize-none input-glow text-sm"
  />
           </div>
 
@@ -1555,7 +1555,7 @@ function CreateCourierDialog({
               value={formData.deliveryAddress}
               onChange={(e) => update("deliveryAddress", e.target.value)}
               rows={2}
-              className="bg-background/50 resize-none"
+              className="bg-background/50 resize-none input-glow"
             />
           </div>
 
@@ -1568,7 +1568,7 @@ function CreateCourierDialog({
                 placeholder="e.g. Mirpur"
                 value={formData.deliveryArea}
                 onChange={(e) => update("deliveryArea", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
             <div className="grid gap-2">
@@ -1578,7 +1578,7 @@ function CreateCourierDialog({
                 placeholder="e.g. Dhaka"
                 value={formData.deliveryCity}
                 onChange={(e) => update("deliveryCity", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
           </div>
@@ -1594,7 +1594,7 @@ function CreateCourierDialog({
                 step="0.01"
                 value={formData.codAmount}
                 onChange={(e) => update("codAmount", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
             <div className="grid gap-2">
@@ -1606,7 +1606,7 @@ function CreateCourierDialog({
                 step="0.1"
                 value={formData.weight}
                 onChange={(e) => update("weight", e.target.value)}
-                className="bg-background/50"
+                className="bg-background/50 input-glow"
               />
             </div>
           </div>
@@ -1707,7 +1707,7 @@ function ConfirmPaymentDialog({
               placeholder="0"
               value={formData.amount}
               onChange={(e) => update("amount", e.target.value)}
-              className="bg-background/50"
+              className="bg-background/50 input-glow"
             />
           </div>
 
@@ -1715,7 +1715,7 @@ function ConfirmPaymentDialog({
           <div className="grid gap-2">
             <Label>Payment Method</Label>
             <Select value={formData.method} onValueChange={(v) => update("method", v)}>
-              <SelectTrigger className="bg-background/50 w-full">
+              <SelectTrigger className="bg-background/50 input-glow input-glow input-glow w-full">
                 <SelectValue placeholder="Select method..." />
               </SelectTrigger>
               <SelectContent>

@@ -687,7 +687,7 @@ function GeneratePanel({
                     value={formData.productId}
                     onValueChange={(v) => update("productId", v)}
                   >
-                    <SelectTrigger className="bg-background/50 w-full">
+                    <SelectTrigger className="bg-background/50 input-glow w-full">
                       <SelectValue placeholder="Choose a product..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -711,7 +711,7 @@ function GeneratePanel({
                       value={formData.postType}
                       onValueChange={(v) => update("postType", v)}
                     >
-                      <SelectTrigger className="bg-background/50 w-full">
+                      <SelectTrigger className="bg-background/50 input-glow w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -736,7 +736,7 @@ function GeneratePanel({
                       value={formData.tone}
                       onValueChange={(v) => update("tone", v)}
                     >
-                      <SelectTrigger className="bg-background/50 w-full">
+                      <SelectTrigger className="bg-background/50 input-glow w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -829,7 +829,7 @@ function GeneratePanel({
                             <span className="sr-only">Copy</span>
                           </Button>
                         </div>
-                        <div className="text-sm text-foreground/85 leading-relaxed prose prose-invert prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-headings:text-foreground prose-strong:text-foreground prose-em:text-amber-300/80 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
+                        <div className="text-sm text-foreground/85 leading-relaxed prose prose-invert prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-headings:text-foreground prose-strong:text-foreground prose-em:text-amber-300/80 max-h-64 overflow-y-auto pr-1 custom-scrollbar scroll-area-smooth">
                           <ReactMarkdown>{generatedContent}</ReactMarkdown>
                         </div>
                         <div className="flex items-center gap-2 pt-1">

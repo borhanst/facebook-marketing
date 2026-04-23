@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useRef } from "react"
-import { motion, useMotionValue, useTransform, animate } from "framer-motion"
+import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion"
 import {
   Package,
   Facebook,
@@ -34,6 +34,7 @@ import {
   Percent,
   MessageCircle,
   Zap,
+  Trophy,
 } from "lucide-react"
 import {
   Card,
@@ -459,7 +460,7 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
 
   return (
     <motion.div variants={itemVariants}>
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 md:p-8">
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 md:p-8 border-animate">
         <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-2xl" />
         <div className="absolute -left-6 -bottom-6 h-32 w-32 rounded-full bg-teal-400/15 blur-xl" />
         <div className="absolute right-1/4 top-1/3 h-20 w-20 rounded-full bg-emerald-400/10 blur-lg" />
@@ -482,7 +483,7 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
             <Sparkles className="h-5 w-5" />
             <span className="text-sm font-medium text-gradient-emerald text-shadow-glow">SocialSell Dashboard</span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-bold text-white">
+          <h1 className="text-2xl md:text-3xl font-bold text-white text-balance">
             {greeting}! 👋
           </h1>
           <p className="text-emerald-200/90 text-sm font-medium">
@@ -493,11 +494,11 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
           </p>
           <p className="text-emerald-100/80 text-sm md:text-base max-w-lg mt-1">
             You have{" "}
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-white text-emphasis">
               {stats.ordersToday} new order{stats.ordersToday !== 1 && "s"}
             </span>{" "}
             today and{" "}
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-white text-emphasis">
               {formatCurrency(stats.revenueToday)}
             </span>{" "}
             in revenue. Keep up the great work!
@@ -779,37 +780,41 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="space-y-1 max-h-80 overflow-y-auto pr-1 custom-scrollbar">
-            {displayedActivities.map((activity, index) => {
-              const Icon = activityIcon(activity.type)
-              const colorClass = activityColor(activity.type)
-              return (
-                <motion.div
-                  key={`${activity.type}-${activity.time}-${index}`}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.03, duration: 0.2 }}
-                >
-                  <div className="flex items-start gap-3 py-2.5 group">
-                    <div
-                      className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 transition-transform group-hover:scale-110 ${colorClass}`}
-                    >
-                      <Icon className="h-4 w-4" />
+          <div className="space-y-1 max-h-80 overflow-y-auto pr-1 custom-scrollbar scroll-area-smooth">
+            <AnimatePresence initial={false}>
+              {displayedActivities.map((activity, index) => {
+                const Icon = activityIcon(activity.type)
+                const colorClass = activityColor(activity.type)
+                return (
+                  <motion.div
+                    key={`${activity.type}-${activity.time}-${index}`}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8, height: 0, overflow: "hidden" }}
+                    transition={{ delay: index * 0.03, duration: 0.2 }}
+                  >
+                    <div className="flex items-start gap-3 py-2.5 group">
+                      <div
+                        className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 transition-transform group-hover:scale-110 ${colorClass}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-foreground/90 leading-snug">
+                          {activity.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {timeAgo(activity.time)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground/90 leading-snug">
-                        {activity.title}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {timeAgo(activity.time)}
-                      </p>
-                    </div>
-                  </div>
-                  {index < displayedActivities.length - 1 && <Separator />}
-                </motion.div>
-              )
-            })}
+                    {index < displayedActivities.length - 1 && <Separator />}
+                  </motion.div>
+                )
+              })}
+            </AnimatePresence>
           </div>
           {hasMore && (
             <motion.div
@@ -1462,6 +1467,163 @@ function DashboardCharts() {
   )
 }
 
+// ── Revenue Target Tracker ──────────────────────────────
+
+function RevenueTargetTracker({ stats }: { stats: DashboardStats }) {
+  const [target, setTarget] = useState(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("revenue-target")
+      return saved ? parseInt(saved, 10) : 50000
+    }
+    return 50000
+  })
+  const [isEditing, setIsEditing] = useState(false)
+  const [editValue, setEditValue] = useState(target.toString())
+
+  const currentRevenue = stats.totalRevenue || 0
+  const progress = Math.min((currentRevenue / target) * 100, 100)
+  const remaining = Math.max(target - currentRevenue, 0)
+  const isAchieved = currentRevenue >= target
+
+  const circumference = 2 * Math.PI * 42
+  const strokeDashoffset = circumference - (progress / 100) * circumference
+
+  const handleSave = () => {
+    const val = parseInt(editValue, 10)
+    if (val && val > 0) {
+      setTarget(val)
+      localStorage.setItem("revenue-target", val.toString())
+      setIsEditing(false)
+    }
+  }
+
+  const dailyAvg = currentRevenue > 0 ? Math.round(currentRevenue / Math.max(new Date().getDate(), 1)) : 0
+  const projectedMonthly = dailyAvg * 30
+
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="glow-card overflow-hidden">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center icon-glow">
+                <Trophy className="h-4 w-4 text-amber-400" />
+              </div>
+              <div>
+                <CardTitle className="text-sm">Monthly Revenue Target</CardTitle>
+                <CardDescription className="text-xs">
+                  Track your monthly goal
+                </CardDescription>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs text-muted-foreground hover:text-emerald-400"
+              onClick={() => { setEditValue(target.toString()); setIsEditing(true) }}
+            >
+              Edit
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Circular Progress */}
+          <div className="flex items-center justify-center relative">
+            <svg width="110" height="110" className="transform -rotate-90">
+              <circle
+                cx="55" cy="55" r="42"
+                fill="none"
+                stroke="oklch(0.85 0 0 / 15%)"
+                strokeWidth="8"
+              />
+              <circle
+                cx="55" cy="55" r="42"
+                fill="none"
+                stroke={isAchieved ? "oklch(0.65 0.2 165)" : "url(#target-gradient)"}
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                className="transition-all duration-1000 ease-out"
+              />
+              <defs>
+                <linearGradient id="target-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="oklch(0.65 0.2 165)" />
+                  <stop offset="100%" stopColor="oklch(0.55 0.15 195)" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={`text-xl font-bold tracking-tight stat-value ${isAchieved ? "text-emerald-400" : "text-foreground"}`}>
+                {Math.round(progress)}%
+              </span>
+              <span className="text-[10px] text-muted-foreground">
+                {isAchieved ? "Achieved!" : "of target"}
+              </span>
+            </div>
+          </div>
+
+          {/* Target Amount */}
+          <div className="text-center">
+            {isEditing ? (
+              <div className="flex items-center justify-center gap-2">
+                <span className="text-sm text-muted-foreground">৳</span>
+                <input
+                  type="number"
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  className="w-28 text-center text-sm font-semibold bg-transparent border-b border-emerald-500/50 focus:outline-none input-glow rounded-none px-1"
+                  autoFocus
+                  onKeyDown={(e) => e.key === "Enter" && handleSave()}
+                />
+                <Button size="sm" className="h-6 text-xs px-2" onClick={handleSave}>
+                  Save
+                </Button>
+              </div>
+            ) : (
+              <div className="text-sm text-muted-foreground">
+                Target: <span className="font-semibold text-foreground">৳{target.toLocaleString("en-BD")}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Stats row */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="text-center p-2 rounded-lg bg-muted/30">
+              <p className="text-[10px] text-muted-foreground">Earned</p>
+              <p className="text-xs font-bold text-emerald-400 stat-value">৳{currentRevenue.toLocaleString("en-BD")}</p>
+            </div>
+            <div className="text-center p-2 rounded-lg bg-muted/30">
+              <p className="text-[10px] text-muted-foreground">Remaining</p>
+              <p className={`text-xs font-bold stat-value ${remaining > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+                {remaining > 0 ? `৳${remaining.toLocaleString("en-BD")}` : "Done!"}
+              </p>
+            </div>
+            <div className="text-center p-2 rounded-lg bg-muted/30">
+              <p className="text-[10px] text-muted-foreground">Projected</p>
+              <p className="text-xs font-bold text-sky-400 stat-value">৳{projectedMonthly.toLocaleString("en-BD")}</p>
+            </div>
+          </div>
+
+          {/* Achievement Banner */}
+          {isAchieved && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex items-center justify-center gap-2 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20"
+            >
+              <Trophy className="h-4 w-4 text-emerald-400" />
+              <span className="text-xs font-semibold text-emerald-400">
+                Target achieved! Consider setting a higher goal
+              </span>
+            </motion.div>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
 // ── Store Setup Progress ──────────────────────────────────
 
 const SETUP_STEPS = [
@@ -1885,6 +2047,9 @@ export function DashboardView() {
 
       {/* Store Setup Progress */}
       <StoreSetupProgress stats={stats} />
+
+      {/* Revenue Target Tracker */}
+      <RevenueTargetTracker stats={stats} />
 
       {/* Quick Actions */}
       <div>

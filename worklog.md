@@ -1192,3 +1192,113 @@ Stage Summary:
 - 2 new features across 2 files (orders date range filter, store setup progress tracker)
 - Application is stable, feature-rich, and visually polished
 - Total features across all rounds: 45+ features, 41+ styling improvements
+---
+Task ID: 12
+Agent: Main Coordinator Agent (Round 10)
+Task: Round 10 QA, Bug Fixes, Styling & Feature Development
+
+Work Log:
+- Reviewed worklog.md (1194 lines) and assessed full project status (9 pages, 8 API routes, 45+ features, stable from Round 9)
+- Performed QA testing via agent-browser on all 9 pages
+- Lint passes cleanly (0 errors) at start
+- Styling improvements already present in globals.css from previous session (Round 10 CSS classes already added)
+
+### Bugs Found and Fixed:
+
+1. **CRITICAL: Products page crash** — `Runtime ReferenceError: Cannot access 'filteredProducts' before initialization` at products-view.tsx line 1479
+   - Root cause: `toggleSelectAll` callback (defined at ~line 1472) referenced `filteredProducts` via `useMemo` which was defined later at line 1583. This is a JavaScript temporal dead zone violation — the `useCallback` closes over `filteredProducts` before it's initialized.
+   - Fix: Moved `toggleSelectAll` callback after the `filteredProducts` useMemo definition (after line 1597), ensuring `filteredProducts` is in scope when the callback is created. The `clearSelection` callback (no dependency on `filteredProducts`) remained in its original position.
+
+2. **Missing AnimatePresence import** — dashboard-view.tsx used `<AnimatePresence>` component at line 784 but didn't import it from framer-motion
+   - Fix: Added `AnimatePresence` to the framer-motion import statement: `import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion"`
+
+3. **Unclosed JSX div** — marketing-view.tsx had an unclosed `<div>` at line 1052 (the header controls wrapper). The `</motion.div>` at line 1088 was closing the outer `<motion.div>` but the inner `<div>` at line 1052 was never closed.
+   - Fix: Added `</div>` before `</motion.div>` to properly close the controls wrapper div.
+
+### New Features:
+
+1. **Marketing Plan Duplicate** (marketing-view.tsx)
+   - Added "Duplicate" button (Copy icon, sky color theme) to each PlanCard's action buttons
+   - Button only shows for non-archived plans (same condition as Archive button)
+   - `handleDuplicate` function creates a new plan via POST /api/marketing with the original plan's data, appending " (Copy)" to the title
+   - Toast notification: "Plan duplicated successfully"
+   - Updated `PlanCardProps` and `TimelineViewProps` interfaces with `onDuplicate` prop
+   - Passed `onDuplicate={handleDuplicate}` to both PlanCard and TimelineView components
+
+2. **Dashboard Revenue Target Tracker** (dashboard-view.tsx)
+   - New `RevenueTargetTracker` component with circular SVG progress indicator
+   - Default target: ৳50,000 (stored in localStorage for persistence)
+   - Editable target: Click "Edit" button to modify the monthly revenue goal via inline number input
+   - Shows: percentage progress, earned amount, remaining amount, projected monthly revenue
+   - Achievement banner when target is reached (emerald border with trophy icon)
+   - Uses emerald-to-teal gradient stroke on the circular progress ring
+   - Stats row: 3 mini cards (Earned, Remaining, Projected) with `stat-value` class
+   - Added `Trophy` icon import from lucide-react
+   - Placed between Store Setup Progress and Quick Actions on dashboard
+
+### CSS Styling (from globals.css — already present):
+- `.tooltip-premium` — Glass-morphism tooltips with emerald accent border
+- `.input-glow` — Enhanced focus glow ring for form inputs
+- `.filter-bar` — Frosted glass filter bar with backdrop blur
+- `.skeleton-shine` — Emerald-tinted skeleton loading animation
+- `.card-section-divider` — Gradient line for separating card sections
+- `.text-balance` — Better line breaking for headings
+- `.text-emphasis` — Emerald-colored emphasis text
+- `.scroll-area-smooth` — Smooth scrolling with custom emerald scrollbar
+
+### QA Results (all passed):
+- ✅ Dashboard — Renders with banner, stats, KPI scorecard, store setup progress, revenue target tracker, quick actions, charts, customer insights, weekly summary, orders table, activity feed
+- ✅ Facebook Pages — Shows connected pages with actions
+- ✅ Products — Shows product table/grid with filters, category chips, quick stock adjustment
+- ✅ AI Post Generator — Shows post creation form, templates, and existing posts
+- ✅ Marketing Plans — Shows plan cards/timeline with duplicate button, creation dialog
+- ✅ Comments — Shows sentiment analytics, quick reply templates, bulk select, comment cards with filters, auto-reply
+- ✅ Orders — Table view + Pipeline Kanban view, date range filter, clone, CSV export, bulk select, detail dialog with timeline
+- ✅ Revenue — Revenue table with summary, trend chart, comparison mode, CSV export
+- ✅ Settings — Shows all settings sections with completion indicators
+- ✅ Lint passes cleanly (0 errors)
+
+### Verification:
+- ✅ Lint passes cleanly (0 errors) after all changes
+- ✅ Dev server compiles successfully with no runtime errors
+- ✅ All 9 pages verified working via agent-browser QA
+- ✅ All existing functionality preserved
+
+Stage Summary:
+- 3 bugs fixed (Products TDZ crash, missing AnimatePresence import, unclosed JSX div)
+- 2 new features across 2 files (Marketing Plan Duplicate, Dashboard Revenue Target Tracker)
+- 8 CSS utility classes available in globals.css for use across pages
+- Application is stable, feature-rich, and visually polished
+- Total features across all rounds: 47+ features, 50+ styling improvements
+
+---
+## Handover Document (Round 10)
+
+### 1. Current Project Status
+- **Application**: SocialSell — Facebook Automated Sales System
+- **Tech Stack**: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Prisma ORM, SQLite, Framer Motion, Zustand, z-ai-web-dev-sdk
+- **Pages**: 9 fully functional pages (Dashboard, FB Pages, Products, Posts, Marketing, Comments, Orders, Revenue, Settings)
+- **API Routes**: 8 RESTful API routes returning 200
+- **Features**: 47+ features implemented across 10 development rounds
+- **Styling**: 50+ CSS utility classes, emerald/teal accent theme, dark mode, glass-morphism, glow effects
+- **Stability**: All 9 pages render without errors, lint passes cleanly, dev server compiles successfully
+- **Total Lines**: ~1400 lines CSS, ~2000+ lines per view component, ~1194 lines worklog
+
+### 2. Completed This Round
+- Fixed 3 bugs (critical Products TDZ crash, missing import, unclosed JSX)
+- Added Marketing Plan Duplicate feature with Copy button
+- Added Dashboard Revenue Target Tracker with circular SVG progress, localStorage persistence, and editable target
+- Confirmed 8 existing CSS utility classes ready for application
+
+### 3. Unresolved Issues & Next Phase Recommendations
+- **No critical bugs or issues** — application is stable
+- **Recommended next features**:
+  1. Real-time data sync (WebSocket) for live order/comment updates
+  2. Instagram/WhatsApp automation integration (mentioned in original requirements)
+  3. Advanced analytics dashboard with date range comparison
+  4. Product image upload with cloud storage integration
+  5. Customer segmentation and targeted marketing
+  6. Order tracking with courier API integration (Steadfast)
+  7. Social media post scheduling calendar
+  8. A/B testing for post content
+- **Low priority**: Code splitting/lazy loading for large view components

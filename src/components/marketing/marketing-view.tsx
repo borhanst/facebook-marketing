@@ -9,6 +9,7 @@ import {
   Sparkles,
   Eye,
   Archive,
+  Copy,
   Trash2,
   Calendar,
   Users,
@@ -22,6 +23,9 @@ import {
   Rocket,
   BarChart3,
   CheckCircle2,
+  List,
+  Clock,
+  LayoutList,
 } from "lucide-react"
 import {
   Card,
@@ -241,11 +245,12 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
 interface PlanCardProps {
   plan: MarketingPlan
   onPreview: (plan: MarketingPlan) => void
+  onDuplicate: (plan: MarketingPlan) => void
   onArchive: (plan: MarketingPlan) => void
   onDelete: (plan: MarketingPlan) => void
 }
 
-function PlanCard({ plan, onPreview, onArchive, onDelete }: PlanCardProps) {
+function PlanCard({ plan, onPreview, onDuplicate, onArchive, onDelete }: PlanCardProps) {
   const statusConf = statusConfig(plan.status)
 
   return (
@@ -323,16 +328,28 @@ function PlanCard({ plan, onPreview, onArchive, onDelete }: PlanCardProps) {
                 <span className="sr-only">Preview</span>
               </Button>
               {plan.status !== "archived" && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-amber-400 hover:bg-amber-500/10"
-                  onClick={() => onArchive(plan)}
-                  title="Archive plan"
-                >
-                  <Archive className="h-4 w-4" />
-                  <span className="sr-only">Archive</span>
-                </Button>
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-sky-400 hover:bg-sky-500/10"
+                    onClick={() => onDuplicate(plan)}
+                    title="Duplicate plan"
+                  >
+                    <Copy className="h-4 w-4" />
+                    <span className="sr-only">Duplicate</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-amber-400 hover:bg-amber-500/10"
+                    onClick={() => onArchive(plan)}
+                    title="Archive plan"
+                  >
+                    <Archive className="h-4 w-4" />
+                    <span className="sr-only">Archive</span>
+                  </Button>
+                </>
               )}
               <Button
                 variant="ghost"
@@ -348,6 +365,147 @@ function PlanCard({ plan, onPreview, onArchive, onDelete }: PlanCardProps) {
           </div>
         </CardContent>
       </Card>
+    </motion.div>
+  )
+}
+
+// ── Timeline View ────────────────────────────────────────────
+
+interface TimelineViewProps {
+  plans: MarketingPlan[]
+  onPreview: (plan: MarketingPlan) => void
+  onDuplicate: (plan: MarketingPlan) => void
+  onArchive: (plan: MarketingPlan) => void
+  onDelete: (plan: MarketingPlan) => void
+}
+
+function TimelineView({ plans, onPreview, onDuplicate, onArchive, onDelete }: TimelineViewProps) {
+  const sortedPlans = [...plans].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="relative">
+        {/* Vertical timeline line */}
+        <div className="absolute left-4 md:left-1/2 md:-translate-x-px top-0 bottom-0 w-0.5 bg-gradient-to-b from-emerald-500/60 via-emerald-500/30 to-emerald-500/10" />
+
+        <div className="space-y-6">
+          {sortedPlans.map((plan, index) => {
+            const statusConf = statusConfig(plan.status)
+            const isLeft = index % 2 === 0
+
+            return (
+              <motion.div
+                key={plan.id}
+                initial={{ opacity: 0, x: isLeft ? -20 : 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.12, type: "spring", stiffness: 300, damping: 24 }}
+                className="relative flex items-start"
+              >
+                {/* Timeline dot */}
+                <div className="absolute left-4 md:left-1/2 md:-translate-x-1/2 top-6 z-10">
+                  <div className={`h-3.5 w-3.5 rounded-full border-2 ${
+                    plan.status === "active"
+                      ? "bg-emerald-500 border-emerald-400 shadow-md shadow-emerald-500/30"
+                      : plan.status === "completed"
+                        ? "bg-amber-500 border-amber-400"
+                        : "bg-muted-foreground/30 border-muted-foreground/20"
+                  }`} />
+                </div>
+
+                {/* Desktop: alternate left/right */}
+                <div className={`hidden md:flex w-full ${isLeft ? "justify-start" : "justify-end"}`}>
+                  <div className={`w-[calc(50%-24px)] ${isLeft ? "mr-auto ml-10 pl-0" : "ml-auto mr-10 pr-0"}`}>
+                    <Card className={`group hover:border-emerald-500/20 transition-all duration-300 overflow-hidden card-lift cursor-pointer ${
+                      plan.status === "active" ? "gradient-border" : ""
+                    }`}
+                      onClick={() => onPreview(plan)}
+                    >
+                      <CardContent className="p-4">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {formatDate(plan.createdAt)}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-medium gap-1 ${statusConf.className}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${statusConf.dotClass}`} />
+                            {statusConf.label}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-medium bg-sky-500/15 text-sky-400 border-sky-500/25 ml-auto"
+                          >
+                            {durationLabel(plan.duration)}
+                          </Badge>
+                        </div>
+                        <h3 className="text-sm font-semibold text-foreground line-clamp-1 mb-1">
+                          {plan.title}
+                        </h3>
+                        {plan.objective && (
+                          <p className="text-xs text-muted-foreground/80 line-clamp-2 leading-relaxed">
+                            {plan.objective}
+                          </p>
+                        )}
+                        <div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3 text-amber-400" />
+                            {plan.targetAudience}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Banknote className="h-3 w-3 text-emerald-400" />
+                            {plan.budget}
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
+
+                {/* Mobile: always right */}
+                <div className="md:hidden ml-10 flex-1">
+                  <Card className={`group hover:border-emerald-500/20 transition-all duration-300 overflow-hidden card-lift cursor-pointer ${
+                    plan.status === "active" ? "gradient-border" : ""
+                  }`}
+                    onClick={() => onPreview(plan)}
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-2 mb-2 flex-wrap">
+                        <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {formatDate(plan.createdAt)}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-medium gap-1 ${statusConf.className}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${statusConf.dotClass}`} />
+                          {statusConf.label}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-medium bg-sky-500/15 text-sky-400 border-sky-500/25"
+                        >
+                          {durationLabel(plan.duration)}
+                        </Badge>
+                      </div>
+                      <h3 className="text-sm font-semibold text-foreground line-clamp-1 mb-1">
+                        {plan.title}
+                      </h3>
+                      {plan.objective && (
+                        <p className="text-xs text-muted-foreground/80 line-clamp-2 leading-relaxed">
+                          {plan.objective}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              </motion.div>
+            )
+          })}
+        </div>
+      </div>
     </motion.div>
   )
 }
@@ -465,7 +623,7 @@ function CreatePlanDialog({
                 value={formData.duration}
                 onValueChange={(v) => update("duration", v)}
               >
-                <SelectTrigger className="bg-background/50 w-full">
+                <SelectTrigger className="bg-background/50 input-glow w-full">
                   <SelectValue placeholder="Select duration" />
                 </SelectTrigger>
                 <SelectContent>
@@ -583,7 +741,7 @@ function PlanDetailDialog({ open, onOpenChange, plan }: PlanDetailDialogProps) {
         <Separator />
 
         {/* Full plan content */}
-        <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar scroll-area-smooth">
           <div className="prose prose-invert prose-sm max-w-none prose-p:my-1.5 prose-headings:my-3 prose-headings:text-foreground prose-h1:text-lg prose-h2:text-base prose-h3:text-sm prose-strong:text-foreground prose-em:text-amber-300/80 prose-li:my-0.5 prose-ul:my-2 prose-ol:my-2 prose-blockquote:border-amber-500/30 prose-blockquote:text-foreground/80 prose-code:text-emerald-300 prose-pre:bg-muted/50 prose-a:text-emerald-400">
             <ReactMarkdown>{plan.content}</ReactMarkdown>
           </div>
@@ -666,6 +824,9 @@ export function MarketingView() {
   const [generating, setGenerating] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
+  // View mode state
+  const [viewMode, setViewMode] = useState<"list" | "timeline">("list")
+
   // Dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [detailDialogOpen, setDetailDialogOpen] = useState(false)
@@ -722,6 +883,31 @@ export function MarketingView() {
       toast.error("Failed to generate marketing plan. Please try again.")
     } finally {
       setGenerating(false)
+    }
+  }
+
+  // ── Duplicate plan ───────────────────────────────────────────
+  const handleDuplicate = async (plan: MarketingPlan) => {
+    try {
+      const res = await fetch("/api/marketing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `${plan.title} (Copy)`,
+          objective: plan.objective,
+          targetAudience: plan.targetAudience,
+          budget: plan.budget,
+          duration: plan.duration,
+        }),
+      })
+
+      if (!res.ok) throw new Error("Failed to duplicate plan")
+
+      toast.success("Plan duplicated successfully")
+      fetchPlans()
+    } catch (err) {
+      console.error("Failed to duplicate plan:", err)
+      toast.error("Failed to duplicate plan")
     }
   }
 
@@ -863,13 +1049,43 @@ export function MarketingView() {
           </div>
         </div>
 
-        <Button
-          onClick={openCreateDialog}
-          className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white gap-2 shadow-lg shadow-emerald-500/20 h-9 px-4 btn-cta-shine"
-        >
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          {/* View Mode Toggle */}
+          <div className="flex items-center bg-muted/30 rounded-lg p-0.5 border border-border/40">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setViewMode("list")}
+              className={`h-8 w-8 p-0 rounded-md transition-all duration-200 ${
+                viewMode === "list"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setViewMode("timeline")}
+              className={`h-8 w-8 p-0 rounded-md transition-all duration-200 ${
+                viewMode === "timeline"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          <Button
+            onClick={openCreateDialog}
+            className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white gap-2 shadow-lg shadow-emerald-500/20 h-9 px-4 btn-cta-shine"
+          >
           <Plus className="h-4 w-4" />
           Create Plan
         </Button>
+        </div>
       </motion.div>
 
       {/* Welcome Banner */}
@@ -1059,23 +1275,47 @@ export function MarketingView() {
         </Card>
       </motion.div>
 
-      {/* Plans Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        <AnimatePresence mode="popLayout">
-          {plans.map((plan) => (
-            <PlanCard
-              key={plan.id}
-              plan={plan}
+      {/* Plans */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={viewMode}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.25 }}
+        >
+          {viewMode === "timeline" ? (
+            <TimelineView
+              plans={plans}
               onPreview={handlePreview}
+              onDuplicate={handleDuplicate}
               onArchive={handleArchive}
               onDelete={(p) => {
                 setSelectedPlan(p)
                 setDeleteDialogOpen(true)
               }}
             />
-          ))}
-        </AnimatePresence>
-      </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <AnimatePresence mode="popLayout">
+                {plans.map((plan) => (
+                  <PlanCard
+                    key={plan.id}
+                    plan={plan}
+                    onPreview={handlePreview}
+                    onDuplicate={handleDuplicate}
+                    onArchive={handleArchive}
+                    onDelete={(p) => {
+                      setSelectedPlan(p)
+                      setDeleteDialogOpen(true)
+                    }}
+                  />
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       {/* Create Plan Dialog */}
       <CreatePlanDialog
