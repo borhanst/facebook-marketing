@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
-import { motion } from "framer-motion"
+import { useEffect, useState, useCallback, useRef } from "react"
+import { motion, useMotionValue, useTransform, animate } from "framer-motion"
 import {
   Package,
   Facebook,
@@ -25,6 +25,7 @@ import {
   CircleDot,
   FileText,
   PieChart,
+  Gauge,
 } from "lucide-react"
 import {
   Card,
@@ -296,18 +297,74 @@ function ActivitySkeleton() {
 
 // ── Sub-components ────────────────────────────────────────────
 
+// ── CountUp Number Component ──────────────────────────────
+
+function CountUpNumber({ value, className }: { value: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const motionVal = useMotionValue(0)
+  const display = useTransform(motionVal, (latest) => {
+    return `৳${Math.round(latest).toLocaleString("en-BD")}`
+  })
+  const rounded = useTransform(display, (v) => parseFloat(v.replace(/[^0-9.-]/g, "")) || 0)
+
+  useEffect(() => {
+    if (!ref.current) return
+    const unsubscribe = rounded.on("change", (v) => {
+      if (ref.current) ref.current.textContent = `৳${Math.round(v).toLocaleString("en-BD")}`
+    })
+    return unsubscribe
+  }, [rounded])
+
+  useEffect(() => {
+    const controls = animate(motionVal, value, {
+      duration: 1.2,
+      ease: "easeOut",
+      delay: 0.3,
+    })
+    return controls.stop
+  }, [motionVal, value])
+
+  return <span ref={ref} className={className}>৳0</span>
+}
+
+function CountUpNumberFormatted({ value, className }: { value: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const motionVal = useMotionValue(0)
+
+  useEffect(() => {
+    if (!ref.current) return
+    const unsubscribe = motionVal.on("change", (v) => {
+      if (ref.current) ref.current.textContent = Math.round(v).toLocaleString("en-US")
+    })
+    return unsubscribe
+  }, [motionVal])
+
+  useEffect(() => {
+    const controls = animate(motionVal, value, {
+      duration: 1.2,
+      ease: "easeOut",
+      delay: 0.3,
+    })
+    return controls.stop
+  }, [motionVal, value])
+
+  return <span ref={ref} className={className}>0</span>
+}
+
 interface StatCardProps {
   title: string
   value: string | number
   icon: React.ElementType
   trend?: string
   iconBgClass: string
+  numericValue?: number
+  isCurrency?: boolean
 }
 
-function StatCard({ title, value, icon: Icon, trend, iconBgClass }: StatCardProps) {
+function StatCard({ title, value, icon: Icon, trend, iconBgClass, numericValue, isCurrency }: StatCardProps) {
   return (
     <motion.div variants={itemVariants}>
-      <Card className="group gap-4 glow-card stat-shimmer py-4">
+      <Card className="group gap-4 glow-card stat-shimmer card-lift py-4">
         <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
           <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {title}
@@ -320,7 +377,19 @@ function StatCard({ title, value, icon: Icon, trend, iconBgClass }: StatCardProp
         </CardHeader>
         <CardContent className="pt-0">
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight">{value}</span>
+            {numericValue !== undefined ? (
+              isCurrency ? (
+                <span className="text-2xl font-bold tracking-tight">
+                  <CountUpNumber value={numericValue} />
+                </span>
+              ) : (
+                <span className="text-2xl font-bold tracking-tight">
+                  <CountUpNumberFormatted value={numericValue} />
+                </span>
+              )
+            ) : (
+              <span className="text-2xl font-bold tracking-tight">{value}</span>
+            )}
             {trend && (
               <span className="text-xs font-medium text-emerald-400 flex items-center gap-0.5">
                 <TrendingUp className="h-3 w-3" />
@@ -404,7 +473,7 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
         <div className="relative z-10 flex flex-col gap-2">
           <div className="flex items-center gap-2 text-emerald-200">
             <Sparkles className="h-5 w-5" />
-            <span className="text-sm font-medium">SocialSell Dashboard</span>
+            <span className="text-sm font-medium text-gradient-emerald">SocialSell Dashboard</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">
             {greeting}! 👋
@@ -741,7 +810,7 @@ function CustomerInsights({ recentOrders }: CustomerInsightsProps) {
         </h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Top Customers */}
-          <Card className="gap-4">
+          <Card className="gap-4 card-lift">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -808,7 +877,7 @@ function CustomerInsights({ recentOrders }: CustomerInsightsProps) {
           </Card>
 
           {/* Order Distribution */}
-          <Card className="gap-4">
+          <Card className="gap-4 card-lift">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -915,6 +984,149 @@ const revenueChartConfig = {
   },
 } satisfies ChartConfig
 
+// ── Performance Score Component ──────────────────────────────
+
+interface PerformanceScoreProps {
+  recentOrders: RecentOrder[]
+  revenueToday: number
+  totalComments: number
+}
+
+function PerformanceScore({ recentOrders, revenueToday, totalComments }: PerformanceScoreProps) {
+  const scoreRef = useRef<HTMLSpanElement>(null)
+  const scoreMotion = useMotionValue(0)
+
+  // Calculate sub-metrics
+  const totalOrders = recentOrders.length
+  const deliveredOrders = recentOrders.filter((o) => o.status === "delivered" || o.status === "completed").length
+  const deliveryRate = totalOrders > 0 ? deliveredOrders / totalOrders : 0
+  const engagement = totalOrders > 0 ? Math.min(totalComments / Math.max(totalOrders, 1), 1) : 0
+  const revenueHealth = revenueToday > 1000 ? 1 : revenueToday > 0 ? 0.5 : 0
+
+  const deliveryPoints = deliveryRate * 40
+  const engagementPoints = engagement * 30
+  const revenuePoints = revenueHealth * 30
+  const totalScore = Math.round(deliveryPoints + engagementPoints + revenuePoints)
+
+  const scoreColor = totalScore >= 80 ? "text-emerald-400" : totalScore >= 60 ? "text-amber-400" : "text-rose-400"
+  const scoreStroke = totalScore >= 80 ? "stroke-emerald-400" : totalScore >= 60 ? "stroke-amber-400" : "stroke-rose-400"
+  const scoreLabel = totalScore >= 80 ? "Excellent" : totalScore >= 60 ? "Good" : totalScore < 40 ? "Needs Work" : "Fair"
+
+  const circumference = 2 * Math.PI * 60
+
+  useEffect(() => {
+    if (!scoreRef.current) return
+    const unsub = scoreMotion.on("change", (v) => {
+      if (scoreRef.current) scoreRef.current.textContent = Math.round(v).toString()
+    })
+    return unsub
+  }, [scoreMotion])
+
+  useEffect(() => {
+    const controls = animate(scoreMotion, totalScore, {
+      duration: 1.5,
+      ease: "easeOut",
+      delay: 0.5,
+    })
+    return controls.stop
+  }, [scoreMotion, totalScore])
+
+  const metrics = [
+    { label: "Delivery Rate", value: `${(deliveryRate * 100).toFixed(0)}%`, points: deliveryPoints, maxPoints: 40, color: "bg-emerald-500" },
+    { label: "Engagement", value: `${(engagement * 100).toFixed(0)}%`, points: engagementPoints, maxPoints: 30, color: "bg-sky-500" },
+    { label: "Revenue Health", value: revenueToday > 1000 ? "Strong" : revenueToday > 0 ? "Low" : "None", points: revenuePoints, maxPoints: 30, color: "bg-amber-500" },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+          Store Performance
+        </h2>
+        <Card className="gap-6 card-lift">
+          <CardContent className="pt-6">
+            <div className="flex flex-col sm:flex-row items-center gap-6">
+              {/* Circular Gauge */}
+              <div className="relative flex-shrink-0">
+                <svg width="160" height="160" viewBox="0 0 160 160" className="-rotate-90">
+                  {/* Background circle */}
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r="60"
+                    fill="none"
+                    stroke="currentColor"
+                    className="text-muted/20"
+                    strokeWidth="10"
+                  />
+                  {/* Score arc */}
+                  <motion.circle
+                    cx="80"
+                    cy="80"
+                    r="60"
+                    fill="none"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    className={scoreStroke}
+                    strokeDasharray={circumference}
+                    initial={{ strokeDashoffset: circumference }}
+                    animate={{ strokeDashoffset: circumference - (totalScore / 100) * circumference }}
+                    transition={{ duration: 1.5, ease: "easeOut", delay: 0.5 }}
+                  />
+                </svg>
+                {/* Center text */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span ref={scoreRef} className={`text-3xl font-bold ${scoreColor}`}>
+                    0
+                  </span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5">/ 100</span>
+                </div>
+              </div>
+
+              {/* Score details */}
+              <div className="flex-1 w-full space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className={`flex items-center justify-center h-7 w-7 rounded-md ${totalScore >= 80 ? "bg-emerald-500/15 text-emerald-400" : totalScore >= 60 ? "bg-amber-500/15 text-amber-400" : "bg-rose-500/15 text-rose-400"}`}>
+                    <Gauge className="h-3.5 w-3.5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">{scoreLabel}</p>
+                    <p className="text-xs text-muted-foreground">Overall store performance score</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {metrics.map((m) => (
+                    <div key={m.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">{m.label}</span>
+                        <span className="font-medium">{m.value}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="h-1.5 flex-1 rounded-full bg-muted/30 overflow-hidden">
+                          <motion.div
+                            className={`h-full rounded-full ${m.color}`}
+                            initial={{ width: 0 }}
+                            animate={{ width: `${m.maxPoints > 0 ? (m.points / m.maxPoints) * 100 : 0}%` }}
+                            transition={{ duration: 1, ease: "easeOut", delay: 0.6 }}
+                          />
+                        </div>
+                        <span className="text-[10px] text-muted-foreground w-8 text-right">
+                          {Math.round(m.points)}/{m.maxPoints}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </motion.div>
+  )
+}
+
 // ── DashboardCharts component ──────────────────────────────────
 
 function DashboardCharts() {
@@ -926,7 +1138,7 @@ function DashboardCharts() {
         </h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Order Status Breakdown */}
-          <Card className="gap-4">
+          <Card className="gap-4 card-lift">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -935,12 +1147,12 @@ function DashboardCharts() {
                     Current orders by status
                   </CardDescription>
                 </div>
-                <Badge variant="secondary" className="text-[10px] font-normal">
+                <Badge variant="secondary" className="text-[10px] font-normal chip-glow">
                   {orderStatusData.reduce((sum, d) => sum + d.value, 0)} total
                 </Badge>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="chart-area-glow">
               <ChartContainer config={orderStatusChartConfig} className="h-[260px] w-full">
                 <BarChart
                   data={orderStatusData}
@@ -977,7 +1189,7 @@ function DashboardCharts() {
           </Card>
 
           {/* Revenue Trend */}
-          <Card className="gap-4">
+          <Card className="gap-4 card-lift">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -986,12 +1198,12 @@ function DashboardCharts() {
                     Last 7 days performance
                   </CardDescription>
                 </div>
-                <Badge variant="secondary" className="text-[10px] font-normal">
+                <Badge variant="secondary" className="text-[10px] font-normal chip-glow">
                   ৳{revenueTrendData.reduce((sum, d) => sum + d.revenue, 0).toLocaleString("en-BD")}
                 </Badge>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="chart-area-glow">
               <ChartContainer config={revenueChartConfig} className="h-[260px] w-full">
                 <LineChart
                   data={revenueTrendData}
@@ -1123,6 +1335,7 @@ export function DashboardView() {
     {
       title: "Total Products",
       value: stats.totalProducts,
+      numericValue: stats.totalProducts,
       icon: Package,
       trend: "+12%",
       iconBgClass: "bg-emerald-500/10 text-emerald-400",
@@ -1130,12 +1343,14 @@ export function DashboardView() {
     {
       title: "Active Pages",
       value: stats.activePages,
+      numericValue: stats.activePages,
       icon: Facebook,
       iconBgClass: "bg-blue-500/10 text-blue-400",
     },
     {
       title: "Orders Today",
       value: stats.ordersToday,
+      numericValue: stats.ordersToday,
       icon: ShoppingCart,
       trend: "+8%",
       iconBgClass: "bg-amber-500/10 text-amber-400",
@@ -1143,6 +1358,8 @@ export function DashboardView() {
     {
       title: "Revenue Today",
       value: formatCurrency(stats.revenueToday),
+      numericValue: stats.revenueToday,
+      isCurrency: true,
       icon: DollarSign,
       trend: "+23%",
       iconBgClass: "bg-teal-500/10 text-teal-400",
@@ -1150,6 +1367,7 @@ export function DashboardView() {
     {
       title: "Total Comments",
       value: stats.totalComments,
+      numericValue: stats.totalComments,
       icon: MessageSquare,
       trend: "+5%",
       iconBgClass: "bg-violet-500/10 text-violet-400",
@@ -1183,6 +1401,13 @@ export function DashboardView() {
 
       {/* Analytics Charts */}
       <DashboardCharts />
+
+      {/* Store Performance Score */}
+      <PerformanceScore
+        recentOrders={recentOrders}
+        revenueToday={stats.revenueToday}
+        totalComments={stats.totalComments}
+      />
 
       {/* Customer Insights */}
       <CustomerInsights recentOrders={recentOrders} />

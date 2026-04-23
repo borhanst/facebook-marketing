@@ -120,7 +120,7 @@ export function Header() {
           <Input
             type="search"
             placeholder="Search..."
-            className="w-56 lg:w-64 h-9 pl-9 pr-12 text-sm bg-muted/40 border-border/40 backdrop-blur-md shadow-[0_1px_8px_oklch(0_0_0/6%)] hover:bg-muted/50 hover:border-border/60 focus:bg-background/80 focus:border-emerald-500/30 focus:shadow-[0_0_0_1px_oklch(0.6_0.15_165/20%),0_1px_12px_oklch(0_0_0/8%)] transition-all duration-200"
+            className="w-56 lg:w-64 h-9 pl-9 pr-12 text-sm bg-muted/40 border-border/40 backdrop-blur-md shadow-[0_1px_8px_oklch(0_0_0/6%)] hover:bg-muted/50 hover:border-border/60 focus:bg-background/80 focus:border-emerald-500/30 focus:shadow-[0_0_0_1px_oklch(0.6_0.15_165/20%),0_1px_12px_oklch(0_0_0/8%)] transition-all duration-200 focus-ring-animated"
           />
           <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none hidden lg:inline-flex h-5 items-center gap-0.5 rounded border border-border/40 bg-muted/50 px-1.5 font-mono text-[10px] font-medium text-muted-foreground/60">
             <span className="text-xs">⌘</span>K

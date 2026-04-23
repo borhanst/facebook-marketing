@@ -257,7 +257,7 @@ function ProductQuickStats({ products }: ProductQuickStatsProps) {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.title} className="group gap-4 glow-card stat-shimmer py-4">
+            <Card key={card.title} className="group gap-4 glow-card stat-shimmer card-lift py-4">
               <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
@@ -610,7 +610,7 @@ function ProductsTable({
 }: ProductsTableProps) {
   return (
     <motion.div variants={itemVariants}>
-      <Card className="gap-0 overflow-hidden">
+      <Card className="gap-0 overflow-hidden table-striped">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>

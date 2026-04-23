@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState, useCallback, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { toast } from "sonner"
 import ReactMarkdown from "react-markdown"
@@ -19,6 +19,8 @@ import {
   Heart,
   MessageSquare,
   Share2,
+  Rocket,
+  Camera,
   Clock,
   CheckCircle2,
   AlertCircle,
@@ -128,6 +130,39 @@ const POST_TYPES = [
   { value: "engagement", label: "Engagement", icon: Users },
   { value: "announcement", label: "Announcement", icon: Megaphone },
   { value: "sale_discount", label: "Sale / Discount", icon: PartyPopper },
+]
+
+const POST_TEMPLATES = [
+  {
+    name: "Product Launch",
+    icon: Rocket,
+    emoji: "🚀",
+    content: "🚀 Introducing [Product Name]!\n\nWe're thrilled to announce our newest arrival. After months of research and development, we're bringing you a product that combines quality with affordability.\n\n✨ Key Features:\n• Premium quality materials\n• Affordable pricing\n• Fast nationwide delivery\n\n📦 Order now and get FREE shipping on your first purchase!\n\nDM us or comment below to place your order! 🔥",
+  },
+  {
+    name: "Flash Sale",
+    icon: Zap,
+    emoji: "⚡",
+    content: "⚡ FLASH SALE! [Product Name]\n\nFor a LIMITED TIME only:\n🔥 [X]% OFF\n💰 Only ৳[Price]\n\n⏰ Sale ends [Deadline]\n\nDon't miss out — tap 'Send Message' to order now! 🏃‍♂️\n\n#FlashSale #SpecialOffer #[ProductHashtag]",
+  },
+  {
+    name: "Customer Review",
+    icon: MessageSquare,
+    emoji: "💬",
+    content: "💬 What our customer says about [Product Name]:\n\n\"[Customer Testimonial - describe how the product exceeded expectations]\"\n\n⭐ Rating: 5/5 Stars\n\nJoin [X]+ happy customers who already made the switch!\n\n👍 Like this post if you want to try it too!\n📩 DM us to order",
+  },
+  {
+    name: "Behind the Scenes",
+    icon: Camera,
+    emoji: "📸",
+    content: "📸 Ever wondered how [Product Name] is made?\n\nTake a peek behind the scenes of our [workshop/factory/creative process)!\n\nFrom sourcing the finest materials to the final quality check, every step is handled with care and precision.\n\n✅ Handcrafted with love\n✅ Quality tested\n✅ Customer approved\n\nDrop a ❤️ if you appreciate quality products!",
+  },
+  {
+    name: "Thank You",
+    icon: Heart,
+    emoji: "🙏",
+    content: "🙏 Thank You for [X] Orders Today!\n\nWe're overwhelmed by your love and support! Every order means the world to our small business.\n\n📦 All orders are being processed\n🚚 Deliveries start tomorrow\n✅ Tracking numbers will be sent via inbox\n\nSpecial shoutout to our amazing customers — you make this possible! 🎉\n\n#ThankYou #CustomerLove #SmallBusiness",
+  },
 ]
 
 const TONES = [
@@ -1018,6 +1053,10 @@ export function PostsView() {
   const [formData, setFormData] = useState<PostFormData>(EMPTY_FORM)
   const [generatedContent, setGeneratedContent] = useState<string | null>(null)
 
+  // Templates section state
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const generatePanelRef = useRef<HTMLDivElement>(null)
+
   // Dialog states
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -1318,19 +1357,113 @@ export function PostsView() {
       </motion.div>
 
       {/* ── Generate Post Panel ─────────────────────────────── */}
-      <GeneratePanel
-        products={products}
-        open={panelOpen}
-        onToggle={() => setPanelOpen(!panelOpen)}
-        formData={formData}
-        setFormData={setFormData}
-        onGenerate={handleGenerate}
-        onSaveDraft={handleSaveDraft}
-        onPublishNow={handlePublishNow}
-        generating={generating}
-        saving={saving}
-        generatedContent={generatedContent}
-      />
+      <div ref={generatePanelRef}>
+        <GeneratePanel
+          products={products}
+          open={panelOpen}
+          onToggle={() => setPanelOpen(!panelOpen)}
+          formData={formData}
+          setFormData={setFormData}
+          onGenerate={handleGenerate}
+          onSaveDraft={handleSaveDraft}
+          onPublishNow={handlePublishNow}
+          generating={generating}
+          saving={saving}
+          generatedContent={generatedContent}
+        />
+      </div>
+
+      {/* ── Post Templates ──────────────────────────────── */}
+      <motion.div variants={itemVariants}>
+        <Card className="gap-0 overflow-hidden border-sky-500/20">
+          <button
+            onClick={() => setTemplatesOpen(!templatesOpen)}
+            className="w-full flex items-center justify-between px-6 py-4 hover:bg-muted/30 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-gradient-to-br from-sky-500/15 to-blue-500/10 border border-sky-500/20">
+                <FileText className="h-4.5 w-4.5 text-sky-400" />
+              </div>
+              <div className="text-left">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Post Templates
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Start with a pre-built template for your post
+                </p>
+              </div>
+            </div>
+            <motion.div
+              animate={{ rotate: templatesOpen ? 180 : 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ChevronDown className="h-5 w-5 text-muted-foreground" />
+            </motion.div>
+          </button>
+
+          <AnimatePresence>
+            {templatesOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.3, ease: "easeInOut" }}
+                className="overflow-hidden"
+              >
+                <Separator />
+                <div className="p-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {POST_TEMPLATES.map((template) => {
+                      const TIcon = template.icon
+                      return (
+                        <motion.div
+                          key={template.name}
+                          variants={itemVariants}
+                          whileHover={{ scale: 1.02, transition: { duration: 0.2 } }}
+                        >
+                          <Card className="gap-0 p-4 h-full flex flex-col hover:border-sky-500/20 transition-colors">
+                            <div className="flex items-center gap-2.5 mb-2.5">
+                              <span className="text-lg">{template.emoji}</span>
+                              <div className="flex items-center justify-center h-7 w-7 rounded-md bg-sky-500/10">
+                                <TIcon className="h-3.5 w-3.5 text-sky-400" />
+                              </div>
+                              <span className="text-xs font-semibold text-foreground">
+                                {template.name}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2 flex-1 whitespace-pre-line">
+                              {template.content}
+                            </p>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="mt-3 h-7 text-[10px] gap-1.5 w-full hover:bg-sky-500/10 hover:text-sky-400 hover:border-sky-500/20"
+                              onClick={() => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  keyPoints: template.content,
+                                }))
+                                if (!panelOpen) setPanelOpen(true)
+                                setTimeout(() => {
+                                  generatePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                                }, 100)
+                                toast.success(`"${template.name}" template loaded!`)
+                              }}
+                            >
+                              <Copy className="h-3 w-3" />
+                              Use Template
+                            </Button>
+                          </Card>
+                        </motion.div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Card>
+      </motion.div>
 
       {/* ── Posts Stats ─────────────────────────────────────── */}
       {!hasNoPosts && (

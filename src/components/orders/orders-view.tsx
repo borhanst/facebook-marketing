@@ -480,7 +480,7 @@ function StatsRow({ orders }: StatsRowProps) {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.title} className="group gap-4 stat-shimmer hover:border-emerald-500/30 transition-colors duration-300 py-4">
+            <Card key={card.title} className="group gap-4 stat-shimmer card-lift hover:border-emerald-500/30 transition-colors duration-300 py-4">
               <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
@@ -2032,7 +2032,7 @@ function OrdersTable({
 }: OrdersTableProps) {
   return (
     <motion.div variants={itemVariants}>
-      <Card className="gap-0 overflow-hidden">
+      <Card className="gap-0 overflow-hidden table-striped">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
@@ -2300,6 +2300,15 @@ export function OrdersView() {
     fetchOrders()
     fetchProducts()
   }, [fetchOrders, fetchProducts])
+
+  // ── Quick Stats Chips ────────────────────────────────────────
+  const quickStats = useMemo(() => {
+    const total = orders.length
+    const pending = orders.filter((o) => o.status === "pending").length
+    const delivered = orders.filter((o) => o.status === "delivered").length
+    const totalRevenue = orders.reduce((sum, o) => sum + o.totalPrice, 0)
+    return { total, pending, delivered, totalRevenue }
+  }, [orders])
 
   // ── Derived data ─────────────────────────────────────────────
   const filteredOrders = useMemo(() => {
@@ -2689,6 +2698,28 @@ export function OrdersView() {
           </div>
         </div>
       </motion.div>
+
+      {/* Quick Stats Chips */}
+      {!hasNoOrders && (
+        <motion.div variants={itemVariants} className="flex flex-wrap gap-2">
+          <Badge variant="outline" className="text-xs gap-1.5 px-2.5 py-1 bg-muted/30">
+            <ShoppingCart className="h-3 w-3" />
+            {quickStats.total} Orders
+          </Badge>
+          <Badge variant="outline" className="text-xs gap-1.5 px-2.5 py-1 bg-amber-500/8 text-amber-400 border-amber-500/25">
+            <Clock className="h-3 w-3" />
+            {quickStats.pending} Pending
+          </Badge>
+          <Badge variant="outline" className="text-xs gap-1.5 px-2.5 py-1 bg-emerald-500/8 text-emerald-400 border-emerald-500/25">
+            <CheckCircle2 className="h-3 w-3" />
+            {quickStats.delivered} Delivered
+          </Badge>
+          <Badge variant="outline" className="text-xs gap-1.5 px-2.5 py-1 bg-muted/30">
+            <DollarSign className="h-3 w-3" />
+            {formatCurrency(quickStats.totalRevenue)}
+          </Badge>
+        </motion.div>
+      )}
 
       {/* Stats Row */}
       {!hasNoOrders && <StatsRow orders={orders} />}

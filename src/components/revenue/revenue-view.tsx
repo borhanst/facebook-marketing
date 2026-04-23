@@ -285,7 +285,7 @@ function RevenueChart({ revenues }: RevenueChartProps) {
 
   return (
     <motion.div variants={itemVariants}>
-      <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+      <Card className="hover:border-emerald-500/30 transition-colors duration-300 card-lift">
         <CardHeader className="pb-2">
           <div className="flex items-center gap-2">
             <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
@@ -297,7 +297,7 @@ function RevenueChart({ revenues }: RevenueChartProps) {
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="chart-area-glow">
           <ChartContainer config={revenueChartConfig} className="h-[280px] w-full">
             <LineChart data={chartData} margin={{ top: 5, right: 10, left: 10, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
@@ -394,7 +394,7 @@ function RevenueSummaryCards({ revenues }: RevenueSummaryCardsProps) {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.title} className="group gap-4 glow-card stat-shimmer py-4">
+            <Card key={card.title} className="group gap-4 glow-card stat-shimmer card-lift py-4">
               <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
@@ -506,7 +506,7 @@ function StatsRow({ revenues }: StatsRowProps) {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.title} className="group gap-4 glow-card stat-shimmer py-4">
+            <Card key={card.title} className="group gap-4 glow-card stat-shimmer card-lift py-4">
               <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
@@ -549,7 +549,7 @@ function RevenueSummary({ revenues }: RevenueSummaryProps) {
 
   return (
     <motion.div variants={itemVariants}>
-      <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+      <Card className="hover:border-emerald-500/30 transition-colors duration-300 card-lift">
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
@@ -878,7 +878,7 @@ interface RevenueTableProps {
 function RevenueTable({ revenues, onEdit, onDelete }: RevenueTableProps) {
   return (
     <motion.div variants={itemVariants}>
-      <Card className="gap-0 overflow-hidden">
+      <Card className="gap-0 overflow-hidden table-striped">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>

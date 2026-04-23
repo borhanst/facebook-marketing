@@ -558,7 +558,7 @@ export function SettingsView() {
 
       {/* Profile Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card card-lift">
           <SectionHeader
             icon={User}
             title="Profile Settings"
@@ -623,7 +623,7 @@ export function SettingsView() {
 
       {/* Facebook API Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card card-lift">
           <SectionHeader
             icon={Facebook}
             title="Facebook API Settings"
@@ -708,7 +708,7 @@ export function SettingsView() {
 
       {/* Steadfast Courier Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card card-lift">
           <SectionHeader
             icon={Truck}
             title="Steadfast Courier Settings"
@@ -776,7 +776,7 @@ export function SettingsView() {
 
       {/* Auto-Reply Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card card-lift">
           <SectionHeader
             icon={MessageSquare}
             title="Auto-Reply Settings"
@@ -848,7 +848,7 @@ export function SettingsView() {
 
       {/* Notification Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card card-lift">
           <SectionHeader
             icon={Bell}
             title="Notification Settings"

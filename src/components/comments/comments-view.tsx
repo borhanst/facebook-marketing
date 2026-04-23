@@ -23,6 +23,7 @@ import {
   Filter,
   Package,
   MessageSquarePlus,
+  Star,
 } from "lucide-react"
 import {
   Card,
@@ -366,13 +367,15 @@ const QUICK_REPLY_TEMPLATES = [
 
 interface CommentCardProps {
   comment: Comment
+  starRating: number
+  onStarRatingChange: (rating: number) => void
   onAutoReply: (comment: Comment) => void
   onQuickReply: (comment: Comment, text: string) => void
   onMarkOrder: (comment: Comment) => void
   onCreateOrder: (comment: Comment) => void
 }
 
-function CommentCard({ comment, onAutoReply, onQuickReply, onMarkOrder, onCreateOrder }: CommentCardProps) {
+function CommentCard({ comment, starRating, onStarRatingChange, onAutoReply, onQuickReply, onMarkOrder, onCreateOrder }: CommentCardProps) {
   const [expanded, setExpanded] = useState(false)
   const sentConf = sentimentConfig(comment.sentiment)
   const SentIcon = sentConf.icon
@@ -419,6 +422,28 @@ function CommentCard({ comment, onAutoReply, onQuickReply, onMarkOrder, onCreate
               <SentIcon className="h-3 w-3" />
               {sentConf.label}
             </Badge>
+          </div>
+
+          {/* Star rating row */}
+          <div className="flex items-center gap-0.5 ml-13">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                onClick={() => onStarRatingChange(star)}
+                className="p-0.5 hover:scale-110 transition-transform"
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    star <= starRating
+                      ? "text-amber-400 fill-amber-400"
+                      : "text-muted-foreground/30"
+                  }`}
+                />
+              </button>
+            ))}
+            <span className="text-[10px] text-muted-foreground ml-1.5">
+              {starRating}/5
+            </span>
           </div>
 
           {/* Comment text */}
@@ -779,6 +804,8 @@ export function CommentsView() {
   const [sentimentFilter, setSentimentFilter] = useState("all")
   const [replyFilter, setReplyFilter] = useState("all")
   const [orderFilter, setOrderFilter] = useState("all")
+  const [priorityFilter, setPriorityFilter] = useState("all")
+  const [priority, setPriority] = useState<Record<string, number>>({})
   const [autoReplyComment, setAutoReplyComment] = useState<Comment | null>(null)
   const [quickReplyText, setQuickReplyText] = useState("")
   const [createOrderComment, setCreateOrderComment] = useState<Comment | null>(null)
@@ -800,6 +827,17 @@ export function CommentsView() {
   useEffect(() => {
     fetchComments()
   }, [fetchComments])
+
+  // Initialize random priority ratings for comments
+  useEffect(() => {
+    if (comments.length > 0 && Object.keys(priority).length === 0) {
+      const init: Record<string, number> = {}
+      comments.forEach((c) => {
+        init[c.id] = Math.floor(Math.random() * 5) + 1
+      })
+      setPriority(init)
+    }
+  }, [comments, priority])
 
   const stats = useMemo(() => {
     const total = comments.length
@@ -844,6 +882,13 @@ export function CommentsView() {
       result = result.filter((c) => !c.isOrder)
     }
 
+    // Priority filter
+    if (priorityFilter === "high") {
+      result = result.filter((c) => (priority[c.id] || 0) >= 4)
+    } else if (priorityFilter === "low") {
+      result = result.filter((c) => (priority[c.id] || 0) <= 3)
+    }
+
     return result
   }, [comments, search, sentimentFilter, replyFilter, orderFilter])
 
@@ -851,6 +896,7 @@ export function CommentsView() {
     sentimentFilter !== "all",
     replyFilter !== "all",
     orderFilter !== "all",
+    priorityFilter !== "all",
   ].filter(Boolean).length
 
   const handleMarkOrder = async (comment: Comment) => {
@@ -980,12 +1026,24 @@ export function CommentsView() {
               <SelectItem value="non_orders">Non-order</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+            <SelectTrigger className="h-9 w-36 text-xs">
+              <Star className="h-3.5 w-3.5 mr-1.5" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Priority</SelectItem>
+              <SelectItem value="high">High (4-5 stars)</SelectItem>
+              <SelectItem value="low">Low (1-3 stars)</SelectItem>
+            </SelectContent>
+          </Select>
           {activeFilterCount > 0 && (
             <button
               onClick={() => {
                 setSentimentFilter("all")
                 setReplyFilter("all")
                 setOrderFilter("all")
+                setPriorityFilter("all")
               }}
               className="text-xs text-emerald-400 hover:text-emerald-300 whitespace-nowrap"
             >
@@ -1025,6 +1083,8 @@ export function CommentsView() {
               <motion.div key={comment.id} variants={itemVariants} layout>
                 <CommentCard
                   comment={comment}
+                  starRating={priority[comment.id] || 0}
+                  onStarRatingChange={(rating) => setPriority((prev) => ({ ...prev, [comment.id]: rating }))}
                   onAutoReply={(c) => { setQuickReplyText(""); setAutoReplyComment(c) }}
                   onQuickReply={(c, text) => { setQuickReplyText(text); setAutoReplyComment(c) }}
                   onMarkOrder={handleMarkOrder}

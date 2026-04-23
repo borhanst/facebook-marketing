@@ -5,7 +5,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { useNavStore, type NavItem } from "@/stores/use-nav-store"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { ThemeProvider } from "next-themes"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   DashboardView,
@@ -66,9 +66,12 @@ const viewMap: Record<string, React.ComponentType> = {
 
 function MainContent() {
   const { activeNav, setActiveNav } = useNavStore()
+  const [isTransitioning, setIsTransitioning] = useState(false)
 
   useEffect(() => {
     const handler = ((e: CustomEvent) => {
+      setIsTransitioning(true)
+      setTimeout(() => setIsTransitioning(false), 600)
       setActiveNav(e.detail as NavItem)
     }) as EventListener
     window.addEventListener("navigate", handler)
@@ -78,17 +81,19 @@ function MainContent() {
   const ViewComponent = viewMap[activeNav] || DashboardView
 
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={activeNav}
-        variants={pageVariants}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-      >
-        <ViewComponent />
-      </motion.div>
-    </AnimatePresence>
+    <div className={isTransitioning ? "loading-bar" : ""}>
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeNav}
+          variants={pageVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
+          <ViewComponent />
+        </motion.div>
+      </AnimatePresence>
+    </div>
   )
 }
 

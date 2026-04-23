@@ -17,6 +17,11 @@ import {
   AlertCircle,
   Plus,
   FileSearch,
+  Search,
+  FileEdit,
+  Rocket,
+  BarChart3,
+  CheckCircle2,
 } from "lucide-react"
 import {
   Card,
@@ -165,7 +170,7 @@ function PlansGridSkeleton() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       {Array.from({ length: 6 }).map((_, i) => (
-        <Card key={i} className="gap-4">
+        <Card key={i} className="gap-4 card-lift">
           <CardHeader>
             <div className="flex items-start justify-between">
               <div className="space-y-2 flex-1">
@@ -245,7 +250,7 @@ function PlanCard({ plan, onPreview, onArchive, onDelete }: PlanCardProps) {
 
   return (
     <motion.div variants={itemVariants}>
-      <Card className="gap-4 group hover:border-emerald-500/20 transition-colors duration-300 overflow-hidden relative h-full flex flex-col">
+      <Card className="gap-4 group hover:border-emerald-500/20 transition-colors duration-300 overflow-hidden relative h-full flex flex-col card-lift">
         {/* Status indicator stripe */}
         {plan.status === "active" && (
           <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
@@ -910,6 +915,116 @@ export function MarketingView() {
             </div>
           </div>
         </div>
+      </motion.div>
+
+      {/* Campaign Timeline */}
+      <motion.div variants={itemVariants}>
+        <Card className="gap-4 overflow-hidden">
+          <CardHeader className="pb-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-gradient-to-br from-emerald-500/15 to-teal-500/10 border border-emerald-500/20">
+                <Calendar className="h-4.5 w-4.5 text-emerald-400" />
+              </div>
+              <div>
+                <CardTitle className="text-sm font-semibold">Campaign Timeline</CardTitle>
+                <CardDescription className="text-xs">4-week marketing campaign phases</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <div className="relative overflow-x-auto pb-2">
+              {/* Connecting line */}
+              <div className="flex items-center justify-between min-w-[600px] px-8 md:px-16 lg:px-24">
+                {[
+                  { phase: 1, label: "Research", week: "Week 1", icon: Search, color: "blue", description: "Market analysis & audience research", status: "completed" as const },
+                  { phase: 2, label: "Content Creation", week: "Week 2", icon: FileEdit, color: "violet", description: "Design creatives & write copy", status: "completed" as const },
+                  { phase: 3, label: "Launch", week: "Week 3", icon: Rocket, color: "amber", description: "Go live & promote across channels", status: "current" as const },
+                  { phase: 4, label: "Analysis", week: "Week 4", icon: BarChart3, color: "emerald", description: "Measure results & optimize", status: "future" as const },
+                ].map((item, idx) => {
+                  const Icon = item.icon
+                  const isCompleted = item.status === "completed"
+                  const isCurrent = item.status === "current"
+                  const isFuture = item.status === "future"
+                  const dotColor = isCompleted
+                    ? item.color === "blue"
+                      ? "bg-blue-500"
+                      : item.color === "violet"
+                        ? "bg-violet-500"
+                        : "bg-muted-foreground"
+                    : isCurrent
+                      ? "bg-amber-500"
+                      : "bg-muted-foreground/30"
+                  const iconColor = isCompleted
+                    ? item.color === "blue"
+                      ? "text-blue-400"
+                      : item.color === "violet"
+                        ? "text-violet-400"
+                        : "text-muted-foreground"
+                    : isCurrent
+                      ? "text-amber-400"
+                      : "text-muted-foreground/40"
+                  return (
+                    <div key={item.phase} className="flex flex-col items-center gap-3 relative flex-1">
+                      {/* Connecting line (between dots) */}
+                      {idx < 3 && (
+                        <div className="absolute top-[18px] left-[calc(50%+18px)] right-[calc(-50%+18px)] h-[3px] rounded-full z-0">
+                          <div className={`w-full h-full rounded-full ${idx < 2 ? "bg-gradient-to-r from-blue-500/60 to-violet-500/60" : isCurrent || idx === 2 ? "bg-gradient-to-r from-violet-500/40 to-muted-foreground/20" : "bg-muted-foreground/15"}`} />
+                        </div>
+                      )}
+                      {/* Dot */}
+                      <motion.div
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ type: "spring", stiffness: 340, damping: 20, delay: idx * 0.15 }}
+                        className={`relative z-10 h-9 w-9 rounded-full flex items-center justify-center border-2 ${
+                          isCompleted
+                            ? item.color === "blue"
+                              ? "bg-blue-500/15 border-blue-500"
+                              : "bg-violet-500/15 border-violet-500"
+                            : isCurrent
+                              ? "bg-amber-500/15 border-amber-500"
+                              : "bg-muted/30 border-muted-foreground/30"
+                        } ${isCurrent ? "animate-pulse" : ""}`}
+                      >
+                        <Icon className={`h-4 w-4 ${iconColor}`} />
+                        {isCompleted && (
+                          <div className={`absolute -top-1 -right-1 h-4 w-4 rounded-full bg-emerald-500 flex items-center justify-center border-2 border-background`}>
+                            <CheckCircle2 className="h-2.5 w-2.5 text-white" />
+                          </div>
+                        )}
+                      </motion.div>
+                      {/* Labels */}
+                      <div className="text-center">
+                        <p className={`text-xs font-semibold ${isFuture ? "text-muted-foreground/50" : "text-foreground"}`}>
+                          {item.label}
+                        </p>
+                        <p className={`text-[10px] mt-0.5 ${isFuture ? "text-muted-foreground/40" : "text-muted-foreground"}`}>
+                          {item.week}
+                        </p>
+                        <p className={`text-[10px] mt-1 max-w-[120px] leading-snug ${isFuture ? "text-muted-foreground/30" : "text-muted-foreground/70"}`}>
+                          {item.description}
+                        </p>
+                        {/* Status badge */}
+                        <Badge
+                          variant="outline"
+                          className={`mt-1.5 text-[9px] ${
+                            isCompleted
+                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25"
+                              : isCurrent
+                                ? "bg-amber-500/10 text-amber-400 border-amber-500/25"
+                                : "bg-muted/30 text-muted-foreground/50 border-muted-foreground/30"
+                          }`}
+                        >
+                          {isCompleted ? "Completed" : isCurrent ? "In Progress" : "Upcoming"}
+                        </Badge>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </motion.div>
 
       {/* Plans Grid */}

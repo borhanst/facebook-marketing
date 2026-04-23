@@ -282,7 +282,7 @@ function PageCard({ page, onToggle, onDelete }: PageCardProps) {
       initial="rest"
       whileHover="hover"
     >
-      <Card className="gap-4 group hover:border-emerald-500/30 transition-colors duration-300 overflow-hidden relative">
+      <Card className="gap-4 group hover:border-emerald-500/30 transition-colors duration-300 overflow-hidden relative card-lift">
         {/* Active indicator stripe */}
         {page.isActive && (
           <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
