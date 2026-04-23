@@ -24,6 +24,7 @@ import {
   RefreshCw,
   CircleDot,
   FileText,
+  PieChart,
 } from "lucide-react"
 import {
   Card,
@@ -43,6 +44,7 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -309,13 +311,13 @@ interface StatCardProps {
 function StatCard({ title, value, icon: Icon, trend, iconBgClass }: StatCardProps) {
   return (
     <motion.div variants={itemVariants}>
-      <Card className="group gap-4 hover:border-emerald-500/30 transition-colors duration-300 py-4">
+      <Card className="group gap-4 glow-card py-4">
         <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
           <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {title}
           </CardDescription>
           <div
-            className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${iconBgClass}`}
+            className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-all duration-300 group-hover:scale-110 icon-glow ${iconBgClass}`}
           >
             <Icon className="h-4.5 w-4.5" />
           </div>
@@ -345,12 +347,41 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
   const greeting =
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
 
+  // Sparkle positions for the animated particles
+  const sparkles = [
+    { top: "12%", left: "8%", delay: "0s", size: "h-1.5 w-1.5" },
+    { top: "25%", left: "82%", delay: "0.8s", size: "h-1 w-1" },
+    { top: "70%", left: "15%", delay: "1.6s", size: "h-2 w-2" },
+    { top: "18%", left: "55%", delay: "0.4s", size: "h-1 w-1" },
+    { top: "60%", left: "75%", delay: "1.2s", size: "h-1.5 w-1.5" },
+    { top: "80%", left: "45%", delay: "2s", size: "h-1 w-1" },
+    { top: "35%", left: "92%", delay: "0.6s", size: "h-1.5 w-1.5" },
+    { top: "50%", left: "30%", delay: "1.4s", size: "h-1 w-1" },
+    { top: "8%", left: "40%", delay: "2.4s", size: "h-1 w-1" },
+    { top: "88%", left: "65%", delay: "1.8s", size: "h-1.5 w-1.5" },
+    { top: "42%", left: "5%", delay: "0.2s", size: "h-1 w-1" },
+    { top: "65%", left: "92%", delay: "2.8s", size: "h-1 w-1" },
+  ]
+
   return (
     <motion.div variants={itemVariants}>
       <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 md:p-8">
         <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-2xl" />
         <div className="absolute -left-6 -bottom-6 h-32 w-32 rounded-full bg-teal-400/15 blur-xl" />
         <div className="absolute right-1/4 top-1/3 h-20 w-20 rounded-full bg-emerald-400/10 blur-lg" />
+
+        {/* Animated sparkle particles */}
+        {sparkles.map((s, i) => (
+          <span
+            key={i}
+            className={`absolute ${s.size} rounded-full bg-white/60 pointer-events-none`}
+            style={{
+              top: s.top,
+              left: s.left,
+              animation: `sparkle-float 3s ease-in-out ${s.delay} infinite`,
+            }}
+          />
+        ))}
 
         <div className="relative z-10 flex flex-col gap-2">
           <div className="flex items-center gap-2 text-emerald-200">
@@ -612,6 +643,204 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
           </div>
         </CardContent>
       </Card>
+    </motion.div>
+  )
+}
+
+// ── Customer Insights ──────────────────────────────────────
+
+function nameToColor(name: string): string {
+  const colors = [
+    "bg-emerald-500/20 text-emerald-400",
+    "bg-sky-500/20 text-sky-400",
+    "bg-violet-500/20 text-violet-400",
+    "bg-amber-500/20 text-amber-400",
+    "bg-rose-500/20 text-rose-400",
+    "bg-teal-500/20 text-teal-400",
+    "bg-orange-500/20 text-orange-400",
+    "bg-pink-500/20 text-pink-400",
+  ]
+  let hash = 0
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return colors[Math.abs(hash) % colors.length]
+}
+
+const PAYMENT_METHOD_MOCK = [
+  { method: "COD", count: 12, color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25" },
+  { method: "bKash", count: 8, color: "bg-pink-500/15 text-pink-400 border-pink-500/25" },
+  { method: "Nagad", count: 5, color: "bg-orange-500/15 text-orange-400 border-orange-500/25" },
+  { method: "Bank Transfer", count: 2, color: "bg-violet-500/15 text-violet-400 border-violet-500/25" },
+]
+
+interface CustomerInsightsProps {
+  recentOrders: RecentOrder[]
+}
+
+function CustomerInsights({ recentOrders }: CustomerInsightsProps) {
+  // Derive top customers from recent orders
+  const customerMap = new Map<string, { name: string; totalSpent: number; orderCount: number }>()
+  recentOrders.forEach((order) => {
+    const existing = customerMap.get(order.customerName)
+    if (existing) {
+      existing.totalSpent += order.totalPrice
+      existing.orderCount += 1
+    } else {
+      customerMap.set(order.customerName, {
+        name: order.customerName,
+        totalSpent: order.totalPrice,
+        orderCount: 1,
+      })
+    }
+  })
+
+  const topCustomers = Array.from(customerMap.values())
+    .sort((a, b) => b.totalSpent - a.totalSpent)
+    .slice(0, 5)
+
+  const totalRevenue = recentOrders.reduce((sum, o) => sum + o.totalPrice, 0)
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+          Customer Insights
+        </h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Top Customers */}
+          <Card className="gap-4">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base">Top Customers</CardTitle>
+                  <CardDescription className="mt-1">
+                    By total order value
+                  </CardDescription>
+                </div>
+                <Badge variant="secondary" className="text-[10px] font-normal">
+                  {topCustomers.length} customers
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {topCustomers.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-6 text-center">
+                  <User className="h-8 w-8 text-muted-foreground/40 mb-2" />
+                  <p className="text-xs text-muted-foreground">No customer data yet</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {topCustomers.map((customer, index) => {
+                    const colorClass = nameToColor(customer.name)
+                    const initials = customer.name
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")
+                      .toUpperCase()
+                      .slice(0, 2)
+                    const percentage = totalRevenue > 0 ? (customer.totalSpent / totalRevenue) * 100 : 0
+
+                    return (
+                      <div key={customer.name} className="flex items-center gap-3">
+                        <span className="text-xs text-muted-foreground/60 w-4 text-right font-mono">
+                          {index + 1}
+                        </span>
+                        <Avatar className="h-8 w-8">
+                          <AvatarFallback className={`${colorClass} text-[10px] font-semibold`}>
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-sm font-medium truncate mr-2">
+                              {customer.name}
+                            </span>
+                            <span className="text-sm font-semibold text-emerald-400 shrink-0">
+                              {formatCurrency(customer.totalSpent)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Progress value={percentage} className="h-1.5 flex-1" />
+                            <span className="text-[10px] text-muted-foreground shrink-0">
+                              {customer.orderCount} order{customer.orderCount !== 1 ? "s" : ""}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Order Distribution */}
+          <Card className="gap-4">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base">Payment Distribution</CardTitle>
+                  <CardDescription className="mt-1">
+                    Order payment methods breakdown
+                  </CardDescription>
+                </div>
+                <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-violet-500/10 text-violet-400">
+                  <PieChart className="h-4 w-4" />
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  {PAYMENT_METHOD_MOCK.map((pm) => (
+                    <Badge
+                      key={pm.method}
+                      variant="outline"
+                      className={`text-xs font-medium ${pm.color}`}
+                    >
+                      {pm.method}
+                      <span className="ml-1 opacity-70">({pm.count})</span>
+                    </Badge>
+                  ))}
+                </div>
+
+                <Separator />
+
+                <div className="space-y-2.5">
+                  {PAYMENT_METHOD_MOCK.map((pm) => {
+                    const total = PAYMENT_METHOD_MOCK.reduce((s, p) => s + p.count, 0)
+                    const pct = (pm.count / total) * 100
+                    return (
+                      <div key={pm.method} className="space-y-1">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">{pm.method}</span>
+                          <span className="font-medium">{pct.toFixed(0)}%</span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-muted/50 overflow-hidden">
+                          <motion.div
+                            className={`h-full rounded-full ${pm.method === "COD" ? "bg-emerald-500" : pm.method === "bKash" ? "bg-pink-500" : pm.method === "Nagad" ? "bg-orange-500" : "bg-violet-500"}`}
+                            initial={{ width: 0 }}
+                            animate={{ width: `${pct}%` }}
+                            transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <Separator />
+
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Total orders analyzed</span>
+                  <span className="font-medium">{PAYMENT_METHOD_MOCK.reduce((s, p) => s + p.count, 0)}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </motion.div>
   )
 }
@@ -922,6 +1151,9 @@ export function DashboardView() {
 
       {/* Analytics Charts */}
       <DashboardCharts />
+
+      {/* Customer Insights */}
+      <CustomerInsights recentOrders={recentOrders} />
 
       {/* Bottom Section: Orders + Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">

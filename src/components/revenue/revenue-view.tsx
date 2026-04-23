@@ -14,6 +14,7 @@ import {
   Loader2,
   CalendarDays,
   ArrowUpRight,
+  Download,
 } from "lucide-react"
 import {
   Card,
@@ -156,6 +157,27 @@ function formatDate(dateStr: string): string {
     month: "short",
     day: "numeric",
   })
+}
+
+function downloadCSV(headers: string[], rows: string[][], filename: string) {
+  const csvContent = [
+    headers.join(","),
+    ...rows.map((row) =>
+      row.map((cell) => {
+        const escaped = String(cell).replace(/"/g, '""')
+        return `"${escaped}"`
+      }).join(",")
+    ),
+  ].join("\n")
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.setAttribute("download", filename)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 function isToday(dateStr: string): boolean {
@@ -972,13 +994,35 @@ export function RevenueView() {
             )}
           </div>
         </div>
-        <Button
-          onClick={handleOpenAdd}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Add Revenue
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            onClick={() => {
+              const headers = ["Date", "Amount", "Source", "Method", "Order ID", "Note"]
+              const rows = revenues.map((r) => [
+                formatDate(r.createdAt),
+                String(r.amount),
+                SOURCE_LABELS[r.source] || r.source,
+                r.method || "",
+                r.orderId ? r.orderId.slice(0, 8) + "..." : "",
+                r.note || "",
+              ])
+              downloadCSV(headers, rows, "revenue-export.csv")
+              toast.success(`Exported ${revenues.length} revenue entries to CSV`)
+            }}
+            className="shrink-0"
+          >
+            <Download className="h-4 w-4" />
+            <span className="hidden sm:inline">Export CSV</span>
+          </Button>
+          <Button
+            onClick={handleOpenAdd}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none"
+          >
+            <Plus className="h-4 w-4" />
+            Add Revenue
+          </Button>
+        </div>
       </motion.div>
 
       {/* Empty State */}

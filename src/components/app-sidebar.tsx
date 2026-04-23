@@ -12,8 +12,7 @@ import {
   DollarSign,
   Settings,
   Truck,
-  ChevronLeft,
-  ChevronRight,
+  ExternalLink,
   Zap,
 } from "lucide-react"
 import {
@@ -72,14 +71,17 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {navItems.map((item) => (
-                <SidebarMenuItem key={item.id}>
+                <SidebarMenuItem key={item.id} className="relative">
+                  {activeNav === item.id && (
+                    <span className="active-nav-indicator" />
+                  )}
                   <SidebarMenuButton
                     isActive={activeNav === item.id}
                     onClick={() => setActiveNav(item.id)}
                     className={`cursor-pointer transition-all duration-200 rounded-lg ${
                       activeNav === item.id
-                        ? "bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/20"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                        ? "bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/20 hover:shadow-[0_0_16px_oklch(0.6_0.15_165/15%)]"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50 hover:shadow-[0_0_12px_oklch(0.6_0.15_165/8%)]"
                     }`}
                   >
                     <item.icon
@@ -102,6 +104,9 @@ export function AppSidebar() {
                         {item.badge}
                       </Badge>
                     )}
+                    {item.id === "comments" && (
+                      <span className="pulse-dot h-2 w-2 rounded-full bg-emerald-500 ml-auto shrink-0 group-data-[collapsible=icon]:hidden" />
+                    )}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -116,11 +121,12 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               <SidebarMenuItem>
-                <SidebarMenuButton className="cursor-pointer text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg">
+                <SidebarMenuButton className="cursor-pointer text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg hover:shadow-[0_0_12px_oklch(0.6_0.15_165/8%)] transition-all duration-200">
                   <Truck className="h-4.5 w-4.5 text-sky-400" />
                   <span className="text-sm font-medium group-data-[collapsible=icon]:hidden">
                     Steadfast Courier
                   </span>
+                  <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground/50 group-data-[collapsible=icon]:hidden" />
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

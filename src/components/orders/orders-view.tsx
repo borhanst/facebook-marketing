@@ -31,6 +31,10 @@ import {
   ClipboardList,
   BadgeCheck,
   User,
+  LayoutGrid,
+  List,
+  GripVertical,
+  Download,
 } from "lucide-react"
 import {
   Card,
@@ -315,6 +319,41 @@ function paymentStatusConfig(status: string) {
         className: "bg-muted/50 text-muted-foreground border-border/50",
       }
   }
+}
+
+function timeAgo(dateStr: string): string {
+  const now = new Date()
+  const date = new Date(dateStr)
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000)
+  if (seconds < 60) return "just now"
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+}
+
+function downloadCSV(headers: string[], rows: string[][], filename: string) {
+  const csvContent = [
+    headers.join(","),
+    ...rows.map((row) =>
+      row.map((cell) => {
+        const escaped = String(cell).replace(/"/g, '""')
+        return `"${escaped}"`
+      }).join(",")
+    ),
+  ].join("\n")
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.setAttribute("download", filename)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 function paymentMethodLabel(method: string | null): string {
@@ -1406,6 +1445,172 @@ function UpdateStatusDialog({
   )
 }
 
+// ── Pipeline (Kanban) View ─────────────────────────────────────
+
+const PIPELINE_COLUMNS: { status: OrderStatus; label: string; color: string; borderClass: string; bgClass: string }[] = [
+  { status: "pending", label: "Pending", color: "text-amber-400", borderClass: "border-t-amber-500", bgClass: "bg-amber-500/[0.03]" },
+  { status: "confirmed", label: "Confirmed", color: "text-sky-400", borderClass: "border-t-sky-500", bgClass: "bg-sky-500/[0.03]" },
+  { status: "processing", label: "Processing", color: "text-violet-400", borderClass: "border-t-violet-500", bgClass: "bg-violet-500/[0.03]" },
+  { status: "shipped", label: "Shipped", color: "text-blue-400", borderClass: "border-t-blue-500", bgClass: "bg-blue-500/[0.03]" },
+  { status: "delivered", label: "Delivered", color: "text-emerald-400", borderClass: "border-t-emerald-500", bgClass: "bg-emerald-500/[0.03]" },
+  { status: "cancelled", label: "Cancelled", color: "text-rose-400", borderClass: "border-t-rose-500", bgClass: "bg-rose-500/[0.03]" },
+]
+
+function paymentMethodBadgeClass(method: string | null): string {
+  switch (method) {
+    case "bkash":
+      return "bg-pink-500/15 text-pink-400 border-pink-500/25"
+    case "nagad":
+      return "bg-orange-500/15 text-orange-400 border-orange-500/25"
+    case "cod":
+      return "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
+    case "bank":
+      return "bg-sky-500/15 text-sky-400 border-sky-500/25"
+    default:
+      return "bg-muted/50 text-muted-foreground border-border/50"
+  }
+}
+
+function paymentMethodShortLabel(method: string | null): string {
+  switch (method) {
+    case "bkash":
+      return "bKash"
+    case "nagad":
+      return "Nagad"
+    case "cod":
+      return "COD"
+    case "bank":
+      return "Bank"
+    default:
+      return method || "N/A"
+  }
+}
+
+const pipelineCardVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { delay: i * 0.05, type: "spring", stiffness: 320, damping: 22 },
+  }),
+}
+
+interface PipelineViewProps {
+  orders: Order[]
+  onView: (order: Order) => void
+}
+
+function PipelineView({ orders, onView }: PipelineViewProps) {
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-thin">
+        {PIPELINE_COLUMNS.map((col) => {
+          const colOrders = orders.filter((o) => o.status === col.status)
+          const statusCfg = orderStatusConfig(col.status)
+          const ColIcon = statusCfg.icon
+
+          return (
+            <div
+              key={col.status}
+              className={`flex flex-col min-w-[280px] w-[280px] lg:min-w-0 lg:flex-1 rounded-xl border border-t-2 ${col.borderClass} ${col.bgClass} border-border/50 overflow-hidden shrink-0 snap-start`}
+            >
+              {/* Column Header */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
+                <div className="flex items-center gap-2">
+                  <ColIcon className={`h-4 w-4 ${col.color}`} />
+                  <span className="text-sm font-semibold text-foreground">{col.label}</span>
+                </div>
+                <span
+                  className={`inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 rounded-full text-[10px] font-bold ${col.color} bg-current/10`}
+                  style={{ color: "inherit" }}
+                >
+                  <span className={`${col.color} opacity-80`}>{colOrders.length}</span>
+                </span>
+              </div>
+
+              {/* Cards */}
+              <div className="flex-1 p-3 space-y-2.5 max-h-[420px] overflow-y-auto custom-scrollbar">
+                {colOrders.length === 0 ? (
+                  <div className="flex items-center justify-center py-8 text-xs text-muted-foreground/60">
+                    No orders
+                  </div>
+                ) : (
+                  colOrders.map((order, i) => (
+                    <motion.div
+                      key={order.id}
+                      custom={i}
+                      variants={pipelineCardVariants}
+                      initial="hidden"
+                      animate="visible"
+                      className="group glass-card rounded-lg border border-border/40 hover:border-emerald-500/30 transition-all duration-200 p-3 cursor-pointer"
+                      onClick={() => onView(order)}
+                      whileHover={{ y: -1 }}
+                    >
+                      {/* Customer row */}
+                      <div className="flex items-start gap-2.5 mb-2.5">
+                        <div
+                          className={`flex items-center justify-center h-7 w-7 rounded-full text-[11px] font-bold shrink-0 ${col.color} bg-current/10`}
+                          style={{ color: "inherit" }}
+                        >
+                          <span className={`${col.color}`}>{order.customerName.charAt(0).toUpperCase()}</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">
+                            {order.customerName}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <Clock className="h-3 w-3" />
+                            {timeAgo(order.createdAt)}
+                          </p>
+                        </div>
+                        <GripVertical className="h-4 w-4 text-muted-foreground/30 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </div>
+
+                      {/* Product name */}
+                      {order.product && (
+                        <p className="text-xs text-muted-foreground truncate mb-2 px-0.5">
+                          {order.product.name}
+                        </p>
+                      )}
+
+                      {/* Amount and payment */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-emerald-400">
+                          {formatCurrency(order.totalPrice, order.currency)}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={`text-[9px] font-semibold px-1.5 py-0 ${paymentMethodBadgeClass(order.paymentMethod)}`}
+                        >
+                          {paymentMethodShortLabel(order.paymentMethod)}
+                        </Badge>
+                      </div>
+
+                      {/* View button on hover */}
+                      <div className="mt-2.5 pt-2 border-t border-border/20 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-emerald-400 transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onView(order)
+                          }}
+                        >
+                          <Eye className="h-3 w-3" />
+                          View details
+                        </button>
+                      </div>
+                    </motion.div>
+                  ))
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </motion.div>
+  )
+}
+
 // ── Orders Table ───────────────────────────────────────────────
 
 interface OrdersTableProps {
@@ -1636,6 +1841,7 @@ export function OrdersView() {
 
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [viewMode, setViewMode] = useState<"table" | "pipeline">("table")
 
   // ── Fetch orders ────────────────────────────────────────────
   const fetchOrders = useCallback(async () => {
@@ -1936,13 +2142,79 @@ export function OrdersView() {
             </Badge>
           </div>
         </div>
-        <Button
-          onClick={handleOpenNewOrder}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          New Order
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          {/* View Toggle */}
+          {!hasNoOrders && (
+            <div className="flex items-center rounded-lg border border-border/50 bg-muted/30 p-0.5">
+              <button
+                onClick={() => setViewMode("table")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-200 ${
+                  viewMode === "table"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                Table
+              </button>
+              <button
+                onClick={() => setViewMode("pipeline")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-200 ${
+                  viewMode === "pipeline"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Pipeline
+              </button>
+            </div>
+          )}
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <Button
+              variant="outline"
+              onClick={() => {
+                const headers = [
+                  "Order ID",
+                  "Customer Name",
+                  "Phone",
+                  "Product",
+                  "Quantity",
+                  "Total Price",
+                  "Status",
+                  "Payment Status",
+                  "Payment Method",
+                  "Created Date",
+                ]
+                const rows = filteredOrders.map((order) => [
+                  order.id.slice(0, 8) + "...",
+                  order.customerName,
+                  order.customerPhone,
+                  order.product?.name || "N/A",
+                  String(order.quantity),
+                  String(order.totalPrice),
+                  orderStatusConfig(order.status).label,
+                  paymentStatusConfig(order.paymentStatus).label,
+                  paymentMethodLabel(order.paymentMethod),
+                  formatDate(order.createdAt),
+                ])
+                downloadCSV(headers, rows, "orders-export.csv")
+                toast.success(`Exported ${filteredOrders.length} orders to CSV`)
+              }}
+              className="shrink-0"
+            >
+              <Download className="h-4 w-4" />
+              <span className="hidden sm:inline">Export CSV</span>
+            </Button>
+            <Button
+              onClick={handleOpenNewOrder}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none"
+            >
+              <Plus className="h-4 w-4" />
+              New Order
+            </Button>
+          </div>
+        </div>
       </motion.div>
 
       {/* Stats Row */}
@@ -1968,8 +2240,8 @@ export function OrdersView() {
       {/* No Results */}
       {hasNoResults && <NoResults onClear={handleClearFilters} />}
 
-      {/* Orders Table */}
-      {!hasNoOrders && !hasNoResults && (
+      {/* Orders Table / Pipeline View */}
+      {!hasNoOrders && !hasNoResults && viewMode === "table" && (
         <OrdersTable
           orders={filteredOrders}
           onView={handleViewOrder}
@@ -1977,6 +2249,12 @@ export function OrdersView() {
           onUpdateStatus={handleUpdateStatus}
           onCreateCourier={handleCreateCourier}
           onConfirmPayment={handleConfirmPayment}
+        />
+      )}
+      {!hasNoOrders && !hasNoResults && viewMode === "pipeline" && (
+        <PipelineView
+          orders={filteredOrders}
+          onView={handleViewOrder}
         />
       )}
 
