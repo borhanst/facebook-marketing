@@ -27,7 +27,9 @@ import {
   Warehouse,
   Tags,
   BarChart3,
+  CheckSquare,
 } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Card,
   CardHeader,
@@ -278,7 +280,7 @@ function ProductQuickStats({ products }: ProductQuickStatsProps) {
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <span className={`text-2xl font-bold tracking-tight`}>{card.value}</span>
+                <span className={`text-2xl font-bold tracking-tight stat-value`}>{card.value}</span>
               </CardContent>
             </Card>
           )
@@ -789,6 +791,10 @@ interface ProductsTableProps {
   onDelete: (product: Product) => void
   onToggleStatus: (product: Product) => void
   onQuickStock: (productId: string, newStock: number) => void
+  selectedProducts: Set<string>
+  onSelectProduct: (productId: string) => void
+  onSelectAll: () => void
+  allSelected: boolean
 }
 
 function ProductsTable({
@@ -798,6 +804,10 @@ function ProductsTable({
   onDelete,
   onToggleStatus,
   onQuickStock,
+  selectedProducts,
+  onSelectProduct,
+  onSelectAll,
+  allSelected,
 }: ProductsTableProps) {
   return (
     <motion.div variants={itemVariants}>
@@ -807,6 +817,13 @@ function ProductsTable({
             <Table>
               <TableHeader>
                 <TableRow className="border-border/50 hover:bg-transparent bg-muted/30">
+                  <TableHead className="text-xs text-muted-foreground font-medium w-10">
+                    <Checkbox
+                      checked={allSelected && products.length > 0}
+                      onCheckedChange={onSelectAll}
+                      className="h-4 w-4 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                    />
+                  </TableHead>
                   <TableHead className="text-xs text-muted-foreground font-medium">
                     Product
                   </TableHead>
@@ -840,8 +857,17 @@ function ProductsTable({
                       initial="hidden"
                       animate="visible"
                       exit="exit"
-                      className="border-b border-border/30 table-row-hover"
+                      className={`border-b border-border/30 table-row-hover ${selectedProducts.has(product.id) ? "bg-emerald-500/5" : ""}`}
                     >
+                      {/* Checkbox */}
+                      <TableCell className="w-10">
+                        <Checkbox
+                          checked={selectedProducts.has(product.id)}
+                          onCheckedChange={() => onSelectProduct(product.id)}
+                          className="h-4 w-4 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                        />
+                      </TableCell>
+
                       {/* Product Name + Thumbnail */}
                       <TableCell>
                         <div className="flex items-center gap-3 min-w-[200px]">
@@ -1427,6 +1453,120 @@ export function ProductsView() {
     }
   }, [])
 
+  // ── Bulk selection state ──────────────────────────────────────
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set())
+  const [bulkActionLoading, setBulkActionLoading] = useState(false)
+
+  const toggleSelectProduct = useCallback((productId: string) => {
+    setSelectedProducts((prev) => {
+      const next = new Set(prev)
+      if (next.has(productId)) {
+        next.delete(productId)
+      } else {
+        next.add(productId)
+      }
+      return next
+    })
+  }, [])
+
+  const toggleSelectAll = useCallback(() => {
+    setSelectedProducts((prev) => {
+      if (prev.size === filteredProducts.length) {
+        return new Set()
+      }
+      return new Set(filteredProducts.map((p) => p.id))
+    })
+  }, [filteredProducts])
+
+  const clearSelection = useCallback(() => {
+    setSelectedProducts(new Set())
+  }, [])
+
+  const handleBulkActivate = async () => {
+    if (selectedProducts.size === 0) return
+    setBulkActionLoading(true)
+    try {
+      const results = await Promise.allSettled(
+        Array.from(selectedProducts).map((id) =>
+          fetch(`/api/products?id=${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "active" }),
+          }).then((res) => {
+            if (!res.ok) throw new Error("Failed")
+            return res.json()
+          })
+        )
+      )
+      const succeeded = results.filter((r) => r.status === "fulfilled").length
+      const failed = results.filter((r) => r.status === "rejected").length
+      if (succeeded > 0) toast.success(`Activated ${succeeded} product${succeeded > 1 ? "s" : ""}`)
+      if (failed > 0) toast.error(`Failed to activate ${failed} product${failed > 1 ? "s" : ""}`)
+      if (succeeded > 0) fetchProducts()
+      clearSelection()
+    } catch {
+      toast.error("Bulk action failed")
+    } finally {
+      setBulkActionLoading(false)
+    }
+  }
+
+  const handleBulkDeactivate = async () => {
+    if (selectedProducts.size === 0) return
+    setBulkActionLoading(true)
+    try {
+      const results = await Promise.allSettled(
+        Array.from(selectedProducts).map((id) =>
+          fetch(`/api/products?id=${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "inactive" }),
+          }).then((res) => {
+            if (!res.ok) throw new Error("Failed")
+            return res.json()
+          })
+        )
+      )
+      const succeeded = results.filter((r) => r.status === "fulfilled").length
+      const failed = results.filter((r) => r.status === "rejected").length
+      if (succeeded > 0) toast.success(`Deactivated ${succeeded} product${succeeded > 1 ? "s" : ""}`)
+      if (failed > 0) toast.error(`Failed to deactivate ${failed} product${failed > 1 ? "s" : ""}`)
+      if (succeeded > 0) fetchProducts()
+      clearSelection()
+    } catch {
+      toast.error("Bulk action failed")
+    } finally {
+      setBulkActionLoading(false)
+    }
+  }
+
+  const handleBulkDelete = async () => {
+    if (selectedProducts.size === 0) return
+    setBulkActionLoading(true)
+    try {
+      const results = await Promise.allSettled(
+        Array.from(selectedProducts).map((id) =>
+          fetch(`/api/products?id=${id}`, {
+            method: "DELETE",
+          }).then((res) => {
+            if (!res.ok) throw new Error("Failed")
+            return res.json()
+          })
+        )
+      )
+      const succeeded = results.filter((r) => r.status === "fulfilled").length
+      const failed = results.filter((r) => r.status === "rejected").length
+      if (succeeded > 0) toast.success(`Deleted ${succeeded} product${succeeded > 1 ? "s" : ""}`)
+      if (failed > 0) toast.error(`Failed to delete ${failed} product${failed > 1 ? "s" : ""}`)
+      if (succeeded > 0) fetchProducts()
+      clearSelection()
+    } catch {
+      toast.error("Bulk delete failed")
+    } finally {
+      setBulkActionLoading(false)
+    }
+  }
+
   useEffect(() => {
     fetchProducts()
   }, [fetchProducts])
@@ -1755,6 +1895,10 @@ export function ProductsView() {
                 }}
                 onToggleStatus={handleToggleStatus}
                 onQuickStock={handleQuickStock}
+                selectedProducts={selectedProducts}
+                onSelectProduct={toggleSelectProduct}
+                onSelectAll={toggleSelectAll}
+                allSelected={selectedProducts.size === filteredProducts.length && filteredProducts.length > 0}
               />
             </motion.div>
           ) : (
@@ -1800,6 +1944,81 @@ export function ProductsView() {
         onConfirm={handleConfirmDelete}
         deleting={deleting}
       />
+
+      {/* Bulk Action Floating Bar */}
+      <AnimatePresence>
+        {selectedProducts.size > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 300, damping: 24 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-500/30"
+          >
+            <span className="text-sm font-semibold mr-2">
+              {selectedProducts.size} selected
+            </span>
+            <div className="w-px h-6 bg-emerald-500/50" />
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-8 text-xs bg-white/20 hover:bg-white/30 text-white border-0"
+              onClick={handleBulkActivate}
+              disabled={bulkActionLoading}
+            >
+              {bulkActionLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5 mr-1" />
+                  Activate All
+                </>
+              )}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-8 text-xs bg-white/20 hover:bg-white/30 text-white border-0"
+              onClick={handleBulkDeactivate}
+              disabled={bulkActionLoading}
+            >
+              {bulkActionLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <>
+                  <EyeOff className="h-3.5 w-3.5 mr-1" />
+                  Deactivate
+                </>
+              )}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-8 text-xs bg-rose-500/60 hover:bg-rose-500/80 text-white border-0"
+              onClick={handleBulkDelete}
+              disabled={bulkActionLoading}
+            >
+              {bulkActionLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <>
+                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                  Delete
+                </>
+              )}
+            </Button>
+            <div className="w-px h-6 bg-emerald-500/50" />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 text-xs text-white/80 hover:text-white hover:bg-white/10"
+              onClick={clearSelection}
+            >
+              Clear
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   )
 }

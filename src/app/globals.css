@@ -1080,3 +1080,152 @@
   pointer-events: none;
   animation: border-spin 3s linear infinite;
 }
+
+/* ── Round 9 Styling Improvements ────────────────────────── */
+
+/* 1. Premium data table styling ───────────────────────────── */
+.data-table {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.data-table [data-slot="table-header"] tr {
+  background: linear-gradient(
+    180deg,
+    oklch(0.6 0.15 165 / 6%),
+    oklch(0.6 0.15 165 / 2%)
+  );
+  border-bottom: 1px solid oklch(0.6 0.15 165 / 15%);
+}
+.dark .data-table [data-slot="table-header"] tr {
+  background: linear-gradient(
+    180deg,
+    oklch(0.6 0.15 165 / 8%),
+    oklch(0.6 0.15 165 / 3%)
+  );
+}
+.data-table [data-slot="table-head"] {
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: oklch(0.55 0 0);
+}
+.dark .data-table [data-slot="table-head"] {
+  color: oklch(0.7 0 0);
+}
+.data-table [data-slot="table-cell"] {
+  padding: 0.75rem 1rem;
+}
+.data-table [data-slot="table-row"] {
+  transition: all 0.2s ease;
+  border-left: 2px solid transparent;
+}
+.data-table [data-slot="table-row"]:hover {
+  border-left-color: oklch(0.6 0.18 165 / 50%);
+  background: oklch(0.6 0.15 165 / 4%) !important;
+}
+.dark .data-table [data-slot="table-row"]:hover {
+  border-left-color: oklch(0.6 0.18 165 / 40%);
+  background: oklch(0.6 0.15 165 / 6%) !important;
+}
+/* Last column (actions) slightly narrower */
+.data-table [data-slot="table-row"] > [data-slot="table-cell"]:last-child {
+  width: 80px;
+  min-width: 80px;
+}
+
+/* 2. Card header gradient accent line ──────────────────────── */
+.card-header-accent {
+  position: relative;
+  padding-bottom: 0.5rem;
+}
+.card-header-accent::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    oklch(0.65 0.2 165),
+    oklch(0.55 0.18 195),
+    oklch(0.5 0.15 150)
+  );
+  box-shadow: 0 2px 8px oklch(0.6 0.18 165 / 25%);
+}
+
+/* 3. Stat value display enhancement ───────────────────────── */
+.stat-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 16px oklch(0.6 0.18 165 / 20%),
+               0 0 32px oklch(0.55 0.15 165 / 10%);
+}
+
+/* 4. Social icon floating animation ───────────────────────── */
+@keyframes social-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.social-icon-btn {
+  transition: all 0.3s ease;
+}
+.social-icon-btn:hover {
+  animation: social-float 1s ease-in-out infinite;
+  box-shadow: 0 0 12px oklch(0.6 0.15 165 / 25%);
+}
+
+/* 5. Unread notification left accent ──────────────────────── */
+.notification-item-unread {
+  position: relative;
+  border-left: 2px solid oklch(0.6 0.18 165 / 50%);
+  background: oklch(0.6 0.15 165 / 3%);
+}
+.dark .notification-item-unread {
+  background: oklch(0.6 0.15 165 / 5%);
+}
+
+.notification-item-read {
+  border-left: 2px solid transparent;
+}
+
+.notification-dropdown-gradient {
+  background: linear-gradient(
+    180deg,
+    oklch(0.6 0.15 165 / 5%),
+    transparent 60%
+  );
+}
+
+.mark-all-read-btn {
+  color: oklch(0.6 0.2 165 / 70%);
+  transition: all 0.2s ease;
+}
+.mark-all-read-btn:hover {
+  color: oklch(0.6 0.2 165);
+  background: oklch(0.6 0.15 165 / 8%);
+  border-radius: 6px;
+}
+
+.notification-timestamp {
+  color: oklch(0.556 0 0 / 70%);
+  font-size: 0.625rem;
+  line-height: 1rem;
+}
+
+.notification-divider {
+  height: 1px;
+  background: oklch(0 0 0 / 6%);
+  margin: 0.25rem 1rem;
+}
+.dark .notification-divider {
+  background: oklch(1 0 0 / 6%);
+}

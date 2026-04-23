@@ -91,6 +91,12 @@ export function Header() {
     window.dispatchEvent(new CustomEvent("navigate", { detail: "orders" }))
   }
 
+  // Check if there's a transition from unread to read in the list
+  const lastUnreadIndex = notifications.reduce(
+    (lastIdx, n, idx) => (n.unread ? idx : lastIdx),
+    -1
+  )
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/50 px-4 md:px-6 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <SidebarTrigger className="-ml-1" />
@@ -177,7 +183,10 @@ export function Header() {
               </AnimatePresence>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 p-0 notification-gradient-border rounded-lg">
+          <PopoverContent align="end" className="w-80 p-0 notification-gradient-border rounded-lg overflow-hidden">
+            {/* Gradient top */}
+            <div className="notification-dropdown-gradient" />
+
             <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold text-foreground">Notifications</h3>
@@ -197,7 +206,7 @@ export function Header() {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={handleMarkAllRead}
-                  className="flex items-center gap-1 text-[11px] font-medium text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer"
+                  className="mark-all-read-btn flex items-center gap-1 text-[11px] font-medium px-2 py-1 cursor-pointer"
                 >
                   <CheckCheck className="h-3 w-3" />
                   Mark all as read
@@ -210,38 +219,46 @@ export function Header() {
                   {notifications.map((notification, index) => {
                     const Icon = notificationIcon(notification.type)
                     const iconColor = notificationIconColor(notification.type)
+                    const isLastUnread = notification.unread && (
+                      index === notifications.length - 1 || !notifications[index + 1]?.unread
+                    )
                     return (
-                      <motion.button
-                        key={notification.id}
-                        layout
-                        initial={{ opacity: 0, x: -8 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: 8 }}
-                        transition={{ delay: index * 0.03, type: "spring", stiffness: 300, damping: 25 }}
-                        whileHover={{ backgroundColor: "hsl(var(--muted) / 0.5)", x: 2 }}
-                        className="flex items-start gap-3 w-full px-4 py-3 text-left transition-colors cursor-pointer"
-                      >
-                        <div className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 ${iconColor}`}>
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm text-foreground/90 leading-snug truncate">
-                              {notification.title}
-                            </p>
-                            {notification.unread && (
-                              <motion.span
-                                layoutId={`unread-${notification.id}`}
-                                className="h-2 w-2 rounded-full bg-emerald-500 shrink-0"
-                                transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                              />
-                            )}
+                      <div key={notification.id}>
+                        <motion.button
+                          layout
+                          initial={{ opacity: 0, x: -8 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 8 }}
+                          transition={{ delay: index * 0.03, type: "spring", stiffness: 300, damping: 25 }}
+                          whileHover={{ backgroundColor: "hsl(var(--muted) / 0.5)", x: 2 }}
+                          className={`flex items-start gap-3 w-full px-4 py-3 text-left transition-colors cursor-pointer ${notification.unread ? "notification-item-unread" : "notification-item-read"}`}
+                        >
+                          <div className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 ${iconColor}`}>
+                            <Icon className="h-4 w-4" />
                           </div>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">
-                            {formatTimestamp(notification.time)}
-                          </p>
-                        </div>
-                      </motion.button>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className={`text-sm leading-snug truncate ${notification.unread ? "text-foreground font-medium" : "text-foreground/80"}`}>
+                                {notification.title}
+                              </p>
+                              {notification.unread && (
+                                <motion.span
+                                  layoutId={`unread-${notification.id}`}
+                                  className="h-2 w-2 rounded-full bg-emerald-500 shrink-0"
+                                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                                />
+                              )}
+                            </div>
+                            <p className="notification-timestamp mt-0.5">
+                              {formatTimestamp(notification.time)}
+                            </p>
+                          </div>
+                        </motion.button>
+                        {/* Divider between unread and read */}
+                        {isLastUnread && index < notifications.length - 1 && (
+                          <div className="notification-divider" />
+                        )}
+                      </div>
                     )
                   })}
                 </AnimatePresence>

@@ -39,6 +39,7 @@ import {
   PackageCheck,
   Printer,
   MessageSquare,
+  CalendarDays,
 } from "lucide-react"
 import {
   Card,
@@ -483,7 +484,7 @@ function StatsRow({ orders }: StatsRowProps) {
           const Icon = card.icon
           return (
             <Card key={card.title} className="group gap-4 stat-shimmer card-lift hover:border-emerald-500/30 transition-colors duration-300 py-4">
-              <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+              <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0 card-header-accent">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
                 </CardDescription>
@@ -494,7 +495,7 @@ function StatsRow({ orders }: StatsRowProps) {
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <span className="text-2xl font-bold tracking-tight">{card.value}</span>
+                <span className="text-2xl font-bold tracking-tight stat-value">{card.value}</span>
               </CardContent>
             </Card>
           )
@@ -537,6 +538,12 @@ interface OrderFilterBarProps {
   setStatusFilter: (s: string) => void
   paymentFilter: string
   setPaymentFilter: (s: string) => void
+  dateFilter: string
+  setDateFilter: (d: string) => void
+  customDateFrom: string
+  setCustomDateFrom: (d: string) => void
+  customDateTo: string
+  setCustomDateTo: (d: string) => void
   totalOrders: number
   filteredCount: number
 }
@@ -548,6 +555,12 @@ function OrderFilterBar({
   setStatusFilter,
   paymentFilter,
   setPaymentFilter,
+  dateFilter,
+  setDateFilter,
+  customDateFrom,
+  setCustomDateFrom,
+  customDateTo,
+  setCustomDateTo,
   totalOrders,
   filteredCount,
 }: OrderFilterBarProps) {
@@ -649,8 +662,71 @@ function OrderFilterBar({
             </SelectContent>
           </Select>
         </div>
+        {/* Date Range Filter */}
+        <div className="relative">
+          <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Select value={dateFilter} onValueChange={(val) => { setDateFilter(val); if (val !== "custom") { setCustomDateFrom(""); setCustomDateTo("") } }}>
+            <SelectTrigger className="w-full sm:w-40 pl-9 bg-background/50 h-9">
+              <SelectValue placeholder="All Time" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Time</SelectItem>
+              <SelectItem value="today">Today</SelectItem>
+              <SelectItem value="this_week">This Week</SelectItem>
+              <SelectItem value="this_month">This Month</SelectItem>
+              <SelectItem value="this_year">This Year</SelectItem>
+              <SelectItem value="custom">Custom Range</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      {searchQuery || statusFilter !== "all" || paymentFilter !== "all" ? (
+      {/* Custom Date Range Inputs */}
+      <AnimatePresence>
+        {dateFilter === "custom" && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-wrap gap-3 mt-2 p-3 rounded-lg bg-muted/30 border border-border/50">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="dateFrom" className="text-xs text-muted-foreground whitespace-nowrap">From:</Label>
+                <Input
+                  id="dateFrom"
+                  type="date"
+                  value={customDateFrom}
+                  onChange={(e) => setCustomDateFrom(e.target.value)}
+                  className="h-8 w-36 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="dateTo" className="text-xs text-muted-foreground whitespace-nowrap">To:</Label>
+                <Input
+                  id="dateTo"
+                  type="date"
+                  value={customDateTo}
+                  onChange={(e) => setCustomDateTo(e.target.value)}
+                  className="h-8 w-36 text-xs"
+                />
+              </div>
+              {(customDateFrom || customDateTo) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs text-muted-foreground hover:text-rose-400"
+                  onClick={() => { setCustomDateFrom(""); setCustomDateTo(""); setDateFilter("all") }}
+                >
+                  <X className="h-3 w-3 mr-1" />
+                  Clear
+                </Button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {searchQuery || statusFilter !== "all" || paymentFilter !== "all" || dateFilter !== "all" ? (
         <p className="text-xs text-muted-foreground mt-2">
           Showing {filteredCount} of {totalOrders} orders
         </p>
@@ -2296,6 +2372,9 @@ export function OrdersView() {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [paymentFilter, setPaymentFilter] = useState("all")
+  const [dateFilter, setDateFilter] = useState("all") // all, today, this_week, this_month, this_year, custom
+  const [customDateFrom, setCustomDateFrom] = useState("")
+  const [customDateTo, setCustomDateTo] = useState("")
 
   // Dialog states
   const [newOrderDialogOpen, setNewOrderDialogOpen] = useState(false)
@@ -2386,11 +2465,46 @@ export function OrdersView() {
     if (paymentFilter !== "all") {
       result = result.filter((o) => o.paymentStatus === paymentFilter)
     }
+    // Date filtering
+    if (dateFilter !== "all") {
+      const now = new Date()
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      let fromDate: Date | null = null
+      let toDate: Date | null = new Date(now.getTime() + 86400000) // end of today
+
+      switch (dateFilter) {
+        case "today":
+          fromDate = today
+          break
+        case "this_week": {
+          const dayOfWeek = today.getDay()
+          fromDate = new Date(today.getTime() - dayOfWeek * 86400000)
+          break
+        }
+        case "this_month":
+          fromDate = new Date(now.getFullYear(), now.getMonth(), 1)
+          break
+        case "this_year":
+          fromDate = new Date(now.getFullYear(), 0, 1)
+          break
+        case "custom":
+          if (customDateFrom) fromDate = new Date(customDateFrom)
+          if (customDateTo) toDate = new Date(new Date(customDateTo).getTime() + 86400000)
+          break
+      }
+
+      if (fromDate) {
+        result = result.filter((o) => {
+          const d = new Date(o.createdAt)
+          return d >= fromDate && (!toDate || d < toDate)
+        })
+      }
+    }
     // Sort by newest first
     return result.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     )
-  }, [orders, searchQuery, statusFilter, paymentFilter])
+  }, [orders, searchQuery, statusFilter, paymentFilter, dateFilter, customDateFrom, customDateTo])
 
   // ── Handlers ─────────────────────────────────────────────────
   const handleOpenNewOrder = () => {
@@ -2807,6 +2921,12 @@ export function OrdersView() {
           setStatusFilter={setStatusFilter}
           paymentFilter={paymentFilter}
           setPaymentFilter={setPaymentFilter}
+          dateFilter={dateFilter}
+          setDateFilter={setDateFilter}
+          customDateFrom={customDateFrom}
+          setCustomDateFrom={setCustomDateFrom}
+          customDateTo={customDateTo}
+          setCustomDateTo={setCustomDateTo}
           totalOrders={orders.length}
           filteredCount={filteredOrders.length}
         />

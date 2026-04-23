@@ -64,7 +64,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Zap, CheckSquare, XCircle } from "lucide-react"
+import { Zap, CheckSquare, XCircle, ChevronDown } from "lucide-react"
 
 // ── Types matching actual API response ──────────────────────
 
@@ -311,6 +311,7 @@ function SentimentSummary({ positiveCount, neutralCount, negativeCount, total }:
               transition={{ type: "spring", stiffness: 340, damping: 24 }}
             >
               <Card className="gap-0 overflow-hidden">
+                <div className="h-[3px] w-full" style={{ background: "linear-gradient(90deg, oklch(0.65 0.2 165), oklch(0.55 0.18 195), oklch(0.5 0.15 150))", boxShadow: "0 2px 8px oklch(0.6 0.18 165 / 25%)" }} />
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -322,7 +323,7 @@ function SentimentSummary({ positiveCount, neutralCount, negativeCount, total }:
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className={`text-lg font-bold ${card.textColor}`}>
+                      <span className={`text-lg font-bold ${card.textColor} stat-value`}>
                         {card.count}
                       </span>
                     </div>
@@ -352,6 +353,102 @@ function SentimentSummary({ positiveCount, neutralCount, negativeCount, total }:
             </motion.div>
           )
         })}
+      </div>
+    </motion.div>
+  )
+}
+
+// ── Quick Reply Templates ──────────────────────────────────
+
+const QUICK_REPLY_TEMPLATES_EXPANDED = [
+  { icon: "🛒", label: "Order Info Request", text: "Thank you for your interest! Please DM us your phone number to place an order." },
+  { icon: "📦", label: "Price & Stock", text: "This product is available! Price: ৳[price]. Delivery via Steadfast courier nationwide." },
+  { icon: "⏰", label: "Delayed Response", text: "Thanks for reaching out! Our team will get back to you shortly." },
+  { icon: "✅", label: "In Stock", text: "Yes, we have this in stock! Would you like to order now?" },
+  { icon: "❌", label: "Out of Stock", text: "Sorry, this item is currently out of stock. We'll notify you when it's back." },
+]
+
+// ── Quick Replies Bar ──────────────────────────────────────
+
+interface QuickRepliesBarProps {
+  comments: Comment[]
+  onInsertTemplate: (comment: Comment, text: string) => void
+}
+
+function QuickRepliesBar({ comments, onInsertTemplate }: QuickRepliesBarProps) {
+  const [isExpanded, setIsExpanded] = useState(false)
+
+  const pendingComment = comments.find((c) => !c.isAutoReplied)
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: "auto" }}
+      transition={{ duration: 0.3 }}
+      className="overflow-hidden"
+    >
+      <div className="glass-card rounded-xl p-4">
+        <button
+          className="flex items-center justify-between w-full"
+          onClick={() => setIsExpanded(!isExpanded)}
+        >
+          <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-7 w-7 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Zap className="h-3.5 w-3.5" />
+            </div>
+            <span className="text-xs font-semibold text-foreground">
+              Quick Reply Templates
+            </span>
+            <span className="text-[10px] text-muted-foreground">
+              {QUICK_REPLY_TEMPLATES_EXPANDED.length} templates available
+            </span>
+          </div>
+          <motion.div
+            animate={{ rotate: isExpanded ? 180 : 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          </motion.div>
+        </button>
+
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
+                {QUICK_REPLY_TEMPLATES_EXPANDED.map((template, index) => (
+                  <motion.button
+                    key={index}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.05, duration: 0.2 }}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    disabled={!pendingComment}
+                    className="glass-card flex items-center gap-1.5 shrink-0 px-3 py-2 rounded-lg border border-border/50 hover:border-emerald-500/30 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    onClick={() => {
+                      if (pendingComment) {
+                        onInsertTemplate(pendingComment, template.text)
+                      } else {
+                        toast.info("No pending comments to reply to")
+                      }
+                    }}
+                    title={pendingComment ? `Insert to reply to ${pendingComment.authorName}` : "No pending comments"}
+                  >
+                    <span className="text-base shrink-0">{template.icon}</span>
+                    <span className="text-[10px] font-medium text-foreground max-w-[140px] truncate">
+                      {template.label}
+                    </span>
+                  </motion.button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </motion.div>
   )
@@ -1065,6 +1162,7 @@ export function CommentsView() {
       )}
 
       {/* Filter bar */}
+
       {loading ? (
         <FilterBarSkeleton />
       ) : (

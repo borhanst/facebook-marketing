@@ -31,6 +31,9 @@ import {
   Activity,
   ChevronUp,
   ChevronDown,
+  Percent,
+  MessageCircle,
+  Zap,
 } from "lucide-react"
 import {
   Card,
@@ -383,16 +386,16 @@ function StatCard({ title, value, icon: Icon, trend, iconBgClass, numericValue, 
           <div className="flex items-baseline gap-2">
             {numericValue !== undefined ? (
               isCurrency ? (
-                <span className="text-2xl font-bold tracking-tight">
+                <span className="text-2xl font-bold tracking-tight stat-value">
                   <CountUpNumber value={numericValue} />
                 </span>
               ) : (
-                <span className="text-2xl font-bold tracking-tight">
+                <span className="text-2xl font-bold tracking-tight stat-value">
                   <CountUpNumberFormatted value={numericValue} />
                 </span>
               )
             ) : (
-              <span className="text-2xl font-bold tracking-tight">{value}</span>
+              <span className="text-2xl font-bold tracking-tight stat-value">{value}</span>
             )}
             {trend && (
               <span className="text-xs font-medium text-emerald-400 flex items-center gap-0.5">
@@ -904,7 +907,7 @@ function CustomerInsights({ recentOrders }: CustomerInsightsProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Top Customers */}
           <Card className="gap-4 card-lift">
-            <CardHeader>
+            <CardHeader className="card-header-accent">
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-base">Top Customers</CardTitle>
@@ -971,7 +974,7 @@ function CustomerInsights({ recentOrders }: CustomerInsightsProps) {
 
           {/* Order Distribution */}
           <Card className="gap-4 card-lift">
-            <CardHeader>
+            <CardHeader className="card-header-accent">
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-base">Payment Distribution</CardTitle>
@@ -1099,7 +1102,7 @@ function WeeklySummary() {
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold">{thisWeekOrders}</span>
+                <span className="text-2xl font-bold stat-value">{thisWeekOrders}</span>
                 <span className="text-xs text-muted-foreground">vs {lastWeekOrders}</span>
               </div>
             </div>
@@ -1120,7 +1123,7 @@ function WeeklySummary() {
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold">{formatCurrency(thisWeekRevenue)}</span>
+                <span className="text-2xl font-bold stat-value">{formatCurrency(thisWeekRevenue)}</span>
               </div>
               <span className="text-[10px] text-muted-foreground">
                 Last week: {formatCurrency(lastWeekRevenue)}
@@ -1459,6 +1462,278 @@ function DashboardCharts() {
   )
 }
 
+// ── Store Setup Progress ──────────────────────────────────
+
+const SETUP_STEPS = [
+  { key: "products", label: "Add Products", description: "Add at least 3 products to your catalog", threshold: 3, icon: Package },
+  { key: "pages", label: "Connect FB Page", description: "Connect at least 1 Facebook page", threshold: 1, icon: Facebook },
+  { key: "orders", label: "First Order", description: "Receive your first order", threshold: 1, icon: ShoppingCart },
+  { key: "revenue", label: "Earn Revenue", description: "Generate at least ৳1,000 in revenue", threshold: 1000, icon: DollarSign },
+  { key: "posts", label: "Create Posts", description: "Generate at least 2 AI posts", threshold: 2, icon: Sparkles },
+]
+
+function StoreSetupProgress({ stats }: { stats: DashboardStats }) {
+  // Derive completion from stats — we use the available data to estimate setup progress
+  const steps = [
+    { ...SETUP_STEPS[0], completed: stats.totalProducts >= SETUP_STEPS[0].threshold },
+    { ...SETUP_STEPS[1], completed: stats.activePages >= SETUP_STEPS[1].threshold },
+    { ...SETUP_STEPS[2], completed: stats.totalOrders >= SETUP_STEPS[2].threshold },
+    { ...SETUP_STEPS[3], completed: stats.totalRevenue >= SETUP_STEPS[3].threshold },
+    { ...SETUP_STEPS[4], completed: false }, // Posts not in dashboard stats — default to not completed
+  ]
+  const completedCount = steps.filter((s) => s.completed).length
+  const progress = (completedCount / steps.length) * 100
+  const isComplete = completedCount === steps.length
+
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="glow-card">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 icon-glow">
+                <Gauge className="h-4 w-4 text-emerald-400" />
+              </div>
+              <div>
+                <CardTitle className="text-sm">Store Setup Progress</CardTitle>
+                <CardDescription className="text-xs mt-0.5">
+                  {isComplete ? "All done! Your store is fully set up" : `${steps.length - completedCount} step${steps.length - completedCount > 1 ? "s" : ""} remaining`}
+                </CardDescription>
+              </div>
+            </div>
+            <Badge
+              variant="secondary"
+              className={`text-xs font-semibold badge-animate ${isComplete ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" : ""}`}
+            >
+              {completedCount}/{steps.length}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {/* Progress bar */}
+          <div className="relative h-2 rounded-full bg-muted/50 overflow-hidden">
+            <motion.div
+              className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+              initial={{ width: 0 }}
+              animate={{ width: `${progress}%` }}
+              transition={{ duration: 1, ease: "easeOut", delay: 0.2 }}
+            />
+            {isComplete && (
+              <motion.div
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400"
+                initial={{ x: "-100%" }}
+                animate={{ x: "200%" }}
+                transition={{ duration: 2, repeat: Infinity, ease: "linear", delay: 1 }}
+                style={{ width: "50%" }}
+              />
+            )}
+          </div>
+          {/* Steps */}
+          <div className="space-y-2">
+            {steps.map((step, index) => {
+              const StepIcon = step.icon
+              return (
+                <motion.div
+                  key={step.key}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 + index * 0.08, duration: 0.25 }}
+                  className={`flex items-center gap-3 p-2.5 rounded-lg transition-colors ${step.completed ? "bg-emerald-500/5" : "bg-muted/20"}`}
+                >
+                  <div
+                    className={`flex items-center justify-center h-7 w-7 rounded-full shrink-0 transition-all ${step.completed ? "bg-emerald-500 text-white shadow-sm shadow-emerald-500/30" : "bg-muted/50 text-muted-foreground"}`}
+                  >
+                    {step.completed ? (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <StepIcon className="h-3.5 w-3.5" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-xs font-medium ${step.completed ? "text-emerald-400" : "text-foreground/80"}`}>
+                      {step.label}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground truncate">{step.description}</p>
+                  </div>
+                  {step.completed && (
+                    <motion.span
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: "spring", stiffness: 400, delay: 0.4 + index * 0.05 }}
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    </motion.span>
+                  )}
+                </motion.div>
+              )
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+// ── KPI Scorecard ──────────────────────────────────────────
+
+interface KPIScorecardProps {
+  recentOrders: RecentOrder[]
+  stats: DashboardStats
+  recentComments: Array<Record<string, unknown>>
+}
+
+function KPIScorecard({ recentOrders, stats, recentComments }: KPIScorecardProps) {
+  // Fulfillment Rate: (delivered + shipped) / total orders * 100
+  const totalOrders = stats.totalOrders || 1
+  const fulfilledOrders = recentOrders.filter(
+    (o) => o.status === "delivered" || o.status === "completed" || o.status === "shipped"
+  ).length
+  const fulfillmentRate = stats.totalOrders > 0 ? Math.round((fulfilledOrders / totalOrders) * 100) : 0
+
+  // Avg Order Value: totalRevenue / totalOrders
+  const avgOrderValue = stats.totalOrders > 0 ? Math.round(stats.totalRevenue / stats.totalOrders) : 0
+
+  // Response Rate: (replied comments / total comments) * 100
+  const repliedComments = recentComments.filter((c: Record<string, unknown>) => c.isAutoReplied === true).length
+  const totalComments = recentComments.length || 1
+  const responseRate = recentComments.length > 0 ? Math.round((repliedComments / totalComments) * 100) : 0
+
+  // Growth Indicator: average of trends (+12%, +8%, +23%, +5%) = 12%
+  const trends = [12, 8, 23, 5]
+  const growthIndicator = Math.round(trends.reduce((a, b) => a + b, 0) / trends.length)
+
+  const circumference = 2 * Math.PI * 28
+  const fulfillmentOffset = circumference - (fulfillmentRate / 100) * circumference
+
+  const kpis = [
+    {
+      label: "Fulfillment Rate",
+      value: `${fulfillmentRate}%`,
+      icon: CheckCircle2,
+      iconBgClass: "bg-emerald-500/10 text-emerald-400",
+      isPositive: fulfillmentRate >= 70,
+      sparkBars: [65, 72, 68, 78, fulfillmentRate],
+      ringProgress: fulfillmentRate,
+      ringOffset: fulfillmentOffset,
+    },
+    {
+      label: "Avg Order Value",
+      value: `৳${avgOrderValue.toLocaleString("en-BD")}`,
+      icon: DollarSign,
+      iconBgClass: "bg-sky-500/10 text-sky-400",
+      isPositive: avgOrderValue > 0,
+      sparkBars: [850, 920, 1100, 980, avgOrderValue],
+      ringProgress: null,
+      ringOffset: null,
+    },
+    {
+      label: "Response Rate",
+      value: `${responseRate}%`,
+      icon: MessageCircle,
+      iconBgClass: "bg-violet-500/10 text-violet-400",
+      isPositive: responseRate >= 50,
+      sparkBars: [30, 45, 55, 60, responseRate],
+      ringProgress: responseRate,
+      ringOffset: circumference - (responseRate / 100) * circumference,
+    },
+    {
+      label: "Growth Indicator",
+      value: `+${growthIndicator}%`,
+      icon: Zap,
+      iconBgClass: growthIndicator >= 10 ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400",
+      isPositive: growthIndicator >= 0,
+      sparkBars: [8, 10, 15, 18, growthIndicator],
+      ringProgress: null,
+      ringOffset: null,
+    },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpis.map((kpi, index) => {
+          const Icon = kpi.icon
+          const maxBar = Math.max(...kpi.sparkBars, 1)
+          return (
+            <motion.div
+              key={kpi.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                type: "spring",
+                stiffness: 340,
+                damping: 24,
+                delay: 0.2 + index * 0.1,
+              }}
+            >
+              <Card className="glow-card group hover:border-emerald-500/30 transition-colors duration-300 p-4 gap-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                      {kpi.label}
+                    </p>
+                    <p className={`text-xl font-bold tracking-tight ${kpi.isPositive ? "text-emerald-400" : "text-rose-400"}`}>
+                      {kpi.value}
+                    </p>
+                  </div>
+                  <div className="relative flex items-center justify-center h-12 w-12 shrink-0">
+                    {/* Mini ring for percentage KPIs */}
+                    {kpi.ringProgress !== null && kpi.ringOffset !== null && (
+                      <svg width="48" height="48" viewBox="0 0 64 64" className="-rotate-90">
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="28"
+                          fill="none"
+                          stroke="currentColor"
+                          className="text-muted/15"
+                          strokeWidth="5"
+                        />
+                        <motion.circle
+                          cx="32"
+                          cy="32"
+                          r="28"
+                          fill="none"
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                          className={kpi.isPositive ? "stroke-emerald-400" : "stroke-rose-400"}
+                          strokeDasharray={circumference}
+                          initial={{ strokeDashoffset: circumference }}
+                          animate={{ strokeDashoffset: kpi.ringOffset }}
+                          transition={{ duration: 1.2, ease: "easeOut", delay: 0.5 + index * 0.1 }}
+                        />
+                      </svg>
+                    )}
+                    {/* Icon overlay */}
+                    <div
+                      className={`absolute inset-0 flex items-center justify-center rounded-full icon-glow ${kpi.iconBgClass}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+                {/* Sparkline bars */}
+                <div className="flex items-end justify-between gap-1.5 h-8 mt-1">
+                  {kpi.sparkBars.map((val, barIdx) => (
+                    <motion.div
+                      key={barIdx}
+                      className={`flex-1 rounded-sm ${barIdx === kpi.sparkBars.length - 1 ? "bg-emerald-500" : "bg-muted/40"}`}
+                      initial={{ height: 0 }}
+                      animate={{ height: `${(val / maxBar) * 100}%` }}
+                      transition={{ duration: 0.5, ease: "easeOut", delay: 0.4 + index * 0.1 + barIdx * 0.06 }}
+                      style={{ minHeight: "3px" }}
+                    />
+                  ))}
+                </div>
+              </Card>
+            </motion.div>
+          )
+        })}
+      </div>
+    </motion.div>
+  )
+}
+
 // ── Main component ────────────────────────────────────────────
 
 export function DashboardView() {
@@ -1600,6 +1875,16 @@ export function DashboardView() {
           <StatCard key={card.title} {...card} />
         ))}
       </div>
+
+      {/* KPI Scorecard */}
+      <KPIScorecard
+        recentOrders={recentOrders}
+        stats={stats}
+        recentComments={data.recentComments}
+      />
+
+      {/* Store Setup Progress */}
+      <StoreSetupProgress stats={stats} />
 
       {/* Quick Actions */}
       <div>

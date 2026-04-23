@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { toast } from "sonner"
 import {
@@ -308,7 +308,7 @@ function RevenueChart({ revenues, comparisonData, showComparison }: RevenueChart
   return (
     <motion.div variants={itemVariants}>
       <Card className="hover:border-emerald-500/30 transition-colors duration-300 card-lift">
-        <CardHeader className="pb-2">
+        <CardHeader className="pb-2 card-header-accent">
           <div className="flex items-center gap-2">
             <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
               <TrendingUp className="h-4 w-4" />
@@ -380,6 +380,97 @@ function RevenueChart({ revenues, comparisonData, showComparison }: RevenueChart
   )
 }
 
+// ── Revenue Source Pie Chart ──────────────────────────────────
+
+const PIE_COLORS = ["#10b981", "#38bdf8", "#8b5cf6", "#f59e0b", "#f43f5e"]
+
+interface RevenueSourceChartProps {
+  revenues: Revenue[]
+}
+
+function RevenueSourceChart({ revenues }: RevenueSourceChartProps) {
+  const chartData = useMemo(() => {
+    const sourceMap: Record<string, number> = {}
+    revenues.forEach((r) => {
+      sourceMap[r.source] = (sourceMap[r.source] || 0) + r.amount
+    })
+    return Object.entries(sourceMap)
+      .map(([source, amount]) => ({
+        source: SOURCE_LABELS[source] || source,
+        amount,
+      }))
+      .sort((a, b) => b.amount - a.amount)
+  }, [revenues])
+
+  const totalRevenue = chartData.reduce((sum, d) => sum + d.amount, 0)
+
+  if (chartData.length === 0) return null
+
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="hover:border-emerald-500/30 transition-colors duration-300 card-lift">
+        <CardHeader className="pb-2">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <PieChart className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-sm font-semibold">Revenue by Source</CardTitle>
+              <CardDescription className="text-xs mt-0.5">Distribution of revenue across payment sources</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="chart-area-glow">
+          <div className="flex flex-col items-center gap-4">
+            <div className="relative w-[200px] h-[200px]">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="100"
+                  cy="100"
+                  innerRadius={55}
+                  outerRadius={80}
+                  dataKey="amount"
+                  stroke="none"
+                  animationBegin={0}
+                  animationDuration={800}
+                >
+                  {chartData.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+              </PieChart>
+              {/* Center text */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-[10px] text-muted-foreground">Total</span>
+                <span className="text-base font-bold text-emerald-400">{formatBDT(totalRevenue)}</span>
+              </div>
+            </div>
+            {/* Legend */}
+            <div className="w-full space-y-2">
+              {chartData.map((entry, index) => {
+                const percentage = totalRevenue > 0 ? ((entry.amount / totalRevenue) * 100).toFixed(1) : "0"
+                return (
+                  <div key={entry.source} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <div className="h-3 w-3 rounded-sm shrink-0" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} />
+                      <span className="text-muted-foreground text-xs">{entry.source}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-semibold text-foreground">{formatBDT(entry.amount)}</span>
+                      <span className="text-xs text-muted-foreground w-10 text-right">{percentage}%</span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
 // ── Revenue Summary Cards ──────────────────────────────────────
 
 interface RevenueSummaryCardsProps {
@@ -442,7 +533,7 @@ function RevenueSummaryCards({ revenues }: RevenueSummaryCardsProps) {
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <span className="text-2xl font-bold tracking-tight">{card.value}</span>
+                <span className="text-2xl font-bold tracking-tight stat-value">{card.value}</span>
               </CardContent>
             </Card>
           )
@@ -554,7 +645,7 @@ function StatsRow({ revenues }: StatsRowProps) {
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <span className="text-2xl font-bold tracking-tight">{card.value}</span>
+                <span className="text-2xl font-bold tracking-tight stat-value">{card.value}</span>
               </CardContent>
             </Card>
           )
@@ -586,7 +677,7 @@ function RevenueSummary({ revenues }: RevenueSummaryProps) {
   return (
     <motion.div variants={itemVariants}>
       <Card className="hover:border-emerald-500/30 transition-colors duration-300 card-lift">
-        <CardHeader className="pb-3">
+        <CardHeader className="pb-3 card-header-accent">
           <div className="flex items-center gap-2">
             <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
               <Wallet className="h-4 w-4" />
@@ -1388,6 +1479,12 @@ export function RevenueView() {
 
           {/* Revenue Summary Cards */}
           <RevenueSummaryCards revenues={filteredRevenues} />
+
+          {/* Revenue Charts Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <RevenueChart revenues={filteredRevenues} comparisonData={comparisonData} showComparison={compareMode} />
+            <RevenueSourceChart revenues={filteredRevenues} />
+          </div>
 
           {/* Comparison Metrics */}
           <AnimatePresence>
