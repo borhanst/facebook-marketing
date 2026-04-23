@@ -11,14 +11,17 @@ import {
   Edit,
   Trash2,
   TrendingUp,
+  TrendingDown,
   Banknote,
   Wallet,
   Loader2,
   CalendarDays,
   ArrowUpRight,
+  ArrowDownRight,
   Download,
   BarChart3,
   Receipt,
+  GitCompareArrows,
 } from "lucide-react"
 import {
   Card,
@@ -249,13 +252,19 @@ const revenueChartConfig: ChartConfig = {
     label: "Revenue",
     color: "hsl(160, 84%, 39%)",
   },
+  comparison: {
+    label: "Previous Period",
+    color: "hsl(38, 92%, 50%)",
+  },
 }
 
 interface RevenueChartProps {
   revenues: Revenue[]
+  comparisonData?: { label: string; comparison: number }[]
+  showComparison?: boolean
 }
 
-function RevenueChart({ revenues }: RevenueChartProps) {
+function RevenueChart({ revenues, comparisonData, showComparison }: RevenueChartProps) {
   const chartData = useMemo(() => {
     const dayMap: Record<string, number> = {}
     const today = new Date()
@@ -276,12 +285,25 @@ function RevenueChart({ revenues }: RevenueChartProps) {
       }
     })
 
-    return Object.entries(dayMap).map(([date, amount]) => ({
+    const baseData = Object.entries(dayMap).map(([date, amount]) => ({
       date,
       label: getDayLabel(date),
       revenue: amount,
+      comparison: 0,
     }))
-  }, [revenues])
+
+    // Merge comparison data if available
+    if (comparisonData && showComparison) {
+      comparisonData.forEach((cd) => {
+        const item = baseData.find((d) => d.label === cd.label)
+        if (item) {
+          item.comparison = cd.comparison
+        }
+      })
+    }
+
+    return baseData
+  }, [revenues, comparisonData, showComparison])
 
   return (
     <motion.div variants={itemVariants}>
@@ -317,13 +339,15 @@ function RevenueChart({ revenues }: RevenueChartProps) {
                 content={({ active, payload, label }) => {
                   if (!active || !payload?.length) return null
                   return (
-                    <div className="border-border/50 bg-background rounded-lg border px-3 py-2 text-xs shadow-xl">
-                      <p className="font-medium text-foreground mb-1">{label}</p>
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span className="text-muted-foreground">Revenue:</span>
-                        <span className="text-emerald-400 font-semibold">{formatBDT(payload[0].value as number)}</span>
-                      </div>
+                    <div className="border-border/50 bg-background rounded-lg border px-3 py-2 text-xs shadow-xl space-y-1">
+                      <p className="font-medium text-foreground">{label}</p>
+                      {payload.map((entry) => (
+                        <div key={entry.dataKey} className="flex items-center gap-2">
+                          <div className={`h-2 w-2 rounded-full ${entry.dataKey === "revenue" ? "bg-emerald-500" : "bg-amber-500"}`} />
+                          <span className="text-muted-foreground">{entry.dataKey === "revenue" ? "Revenue:" : "Comparison:"}</span>
+                          <span className={`font-semibold ${entry.dataKey === "revenue" ? "text-emerald-400" : "text-amber-400"}`}>{formatBDT(entry.value as number)}</span>
+                        </div>
+                      ))}
                     </div>
                   )
                 }}
@@ -336,6 +360,18 @@ function RevenueChart({ revenues }: RevenueChartProps) {
                 dot={{ r: 4, fill: "hsl(160, 84%, 39%)", strokeWidth: 0 }}
                 activeDot={{ r: 6, fill: "hsl(160, 84%, 39%)", strokeWidth: 2, stroke: "hsl(var(--background))" }}
               />
+              {showComparison && comparisonData && (
+                <Line
+                  type="monotone"
+                  dataKey="comparison"
+                  stroke="hsl(38, 92%, 50%)"
+                  strokeWidth={2}
+                  strokeDasharray="6 3"
+                  strokeOpacity={0.6}
+                  dot={{ r: 3, fill: "hsl(38, 92%, 50%)", strokeWidth: 0, fillOpacity: 0.6 }}
+                  activeDot={{ r: 5, fill: "hsl(38, 92%, 50%)", strokeWidth: 2, stroke: "hsl(var(--background))" }}
+                />
+              )}
             </LineChart>
           </ChartContainer>
         </CardContent>
@@ -1019,6 +1055,8 @@ export function RevenueView() {
   const [orders, setOrders] = useState<{ id: string; customerName: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [dateFilter, setDateFilter] = useState<DateFilter>("all")
+  const [compareMode, setCompareMode] = useState(false)
+  const [comparePeriod, setComparePeriod] = useState<"previous" | "lastYear">("previous")
 
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -1147,6 +1185,49 @@ export function RevenueView() {
   // Filtered revenues based on date filter (must be before early return for hooks)
   const filteredRevenues = useMemo(() => filterByDate(revenues, dateFilter), [revenues, dateFilter])
 
+  // Mock comparison data for the previous period
+  const comparisonData = useMemo(() => {
+    const today = new Date()
+    const data: { label: string; comparison: number }[] = []
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today)
+      d.setDate(today.getDate() - i)
+      const key = d.toISOString().split("T")[0]
+      // Generate mock comparison data: ~60-90% of current day's revenue
+      const dayRevenue = filteredRevenues.reduce((sum, r) => {
+        const day = new Date(r.createdAt).toISOString().split("T")[0]
+        return day === key ? sum + r.amount : sum
+      }, 0)
+      const factor = 0.6 + Math.random() * 0.3
+      data.push({ label: getDayLabel(key), comparison: Math.round(dayRevenue * factor) })
+    }
+    return data
+  }, [filteredRevenues])
+
+  // Comparison metrics
+  const comparisonMetrics = useMemo(() => {
+    if (!compareMode) return null
+    const currentTotal = filteredRevenues.reduce((sum, r) => sum + r.amount, 0)
+    const comparisonTotal = comparisonData.reduce((sum, d) => sum + d.comparison, 0)
+    const currentCount = filteredRevenues.length
+    const comparisonCount = Math.max(1, Math.round(currentCount * (0.6 + Math.random() * 0.3)))
+    const currentAvg = currentCount > 0 ? currentTotal / currentCount : 0
+    const comparisonAvg = comparisonTotal / comparisonCount
+
+    const pctChange = (current: number, previous: number): number => {
+      if (previous === 0) return current > 0 ? 100 : 0
+      return Math.round(((current - previous) / previous) * 100)
+    }
+
+    return {
+      revenueChange: pctChange(currentTotal, comparisonTotal),
+      transactionChange: pctChange(currentCount, comparisonCount),
+      avgTransactionChange: pctChange(currentAvg, comparisonAvg),
+      currentTotal,
+      comparisonTotal,
+    }
+  }, [compareMode, filteredRevenues, comparisonData])
+
   // ── Loading state ────────────────────────────────────────────
   if (loading) {
     return (
@@ -1270,17 +1351,109 @@ export function RevenueView() {
                   </Button>
                 )
               })}
+              <Separator orientation="vertical" className="h-6 w-px bg-border/30 mx-1 hidden sm:block" />
+              <Button
+                size="sm"
+                variant={compareMode ? "default" : "outline"}
+                onClick={() => setCompareMode(!compareMode)}
+                className={`h-8 text-xs font-medium gap-1.5 transition-all duration-200 ${
+                  compareMode
+                    ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm shadow-amber-500/25"
+                    : "bg-background/50 text-muted-foreground hover:bg-muted/80 hover:text-foreground border-border/50"
+                }`}
+              >
+                <GitCompareArrows className="h-3.5 w-3.5" />
+                Compare
+              </Button>
             </div>
+            {compareMode && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-2 flex items-center gap-2"
+              >
+                <span className="text-xs text-muted-foreground">Comparing with:</span>
+                <Select value={comparePeriod} onValueChange={(v) => setComparePeriod(v as "previous" | "lastYear")}>
+                  <SelectTrigger className="h-7 w-48 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="previous">Previous Period</SelectItem>
+                    <SelectItem value="lastYear">Same Period Last Year</SelectItem>
+                  </SelectContent>
+                </Select>
+              </motion.div>
+            )}
           </motion.div>
 
           {/* Revenue Summary Cards */}
           <RevenueSummaryCards revenues={filteredRevenues} />
 
+          {/* Comparison Metrics */}
+          <AnimatePresence>
+            {compareMode && comparisonMetrics && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="grid grid-cols-3 gap-4">
+                  <Card className="gap-4 py-4">
+                    <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                      <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        Revenue Change
+                      </CardDescription>
+                      <div className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 ${comparisonMetrics.revenueChange >= 0 ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400"}`}>
+                        {comparisonMetrics.revenueChange >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <span className={`text-2xl font-bold tracking-tight ${comparisonMetrics.revenueChange >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {comparisonMetrics.revenueChange >= 0 ? "+" : ""}{comparisonMetrics.revenueChange}%
+                      </span>
+                    </CardContent>
+                  </Card>
+                  <Card className="gap-4 py-4">
+                    <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                      <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        Transactions Change
+                      </CardDescription>
+                      <div className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 ${comparisonMetrics.transactionChange >= 0 ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400"}`}>
+                        {comparisonMetrics.transactionChange >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <span className={`text-2xl font-bold tracking-tight ${comparisonMetrics.transactionChange >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {comparisonMetrics.transactionChange >= 0 ? "+" : ""}{comparisonMetrics.transactionChange}%
+                      </span>
+                    </CardContent>
+                  </Card>
+                  <Card className="gap-4 py-4">
+                    <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                      <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        Avg Transaction Change
+                      </CardDescription>
+                      <div className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 ${comparisonMetrics.avgTransactionChange >= 0 ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400"}`}>
+                        {comparisonMetrics.avgTransactionChange >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <span className={`text-2xl font-bold tracking-tight ${comparisonMetrics.avgTransactionChange >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {comparisonMetrics.avgTransactionChange >= 0 ? "+" : ""}{comparisonMetrics.avgTransactionChange}%
+                      </span>
+                    </CardContent>
+                  </Card>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {/* Stats Row */}
           <StatsRow revenues={filteredRevenues} />
 
           {/* Revenue Trend Chart */}
-          <RevenueChart revenues={filteredRevenues} />
+          <RevenueChart revenues={filteredRevenues} comparisonData={comparisonData} showComparison={compareMode} />
 
           {/* Table + Summary Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

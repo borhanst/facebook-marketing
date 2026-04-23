@@ -23,6 +23,8 @@ import {
   AlertOctagon,
   Ban,
   Copy,
+  Minus,
+  Warehouse,
 } from "lucide-react"
 import {
   Card,
@@ -67,6 +69,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -599,6 +606,7 @@ interface ProductsTableProps {
   onDuplicate: (product: Product) => void
   onDelete: (product: Product) => void
   onToggleStatus: (product: Product) => void
+  onQuickStock: (productId: string, newStock: number) => void
 }
 
 function ProductsTable({
@@ -607,6 +615,7 @@ function ProductsTable({
   onDuplicate,
   onDelete,
   onToggleStatus,
+  onQuickStock,
 }: ProductsTableProps) {
   return (
     <motion.div variants={itemVariants}>
@@ -790,6 +799,7 @@ function ProductsTable({
                               <Copy className="h-3.5 w-3.5" />
                               Duplicate
                             </DropdownMenuItem>
+                            <QuickStockPopover product={product} onSave={onQuickStock} />
                             <DropdownMenuItem
                               onClick={() => onToggleStatus(product)}
                               className="gap-2 cursor-pointer"
@@ -837,6 +847,7 @@ interface ProductGridProps {
   onDuplicate: (product: Product) => void
   onDelete: (product: Product) => void
   onToggleStatus: (product: Product) => void
+  onQuickStock: (productId: string, newStock: number) => void
 }
 
 function ProductGrid({
@@ -845,6 +856,7 @@ function ProductGrid({
   onDuplicate,
   onDelete,
   onToggleStatus,
+  onQuickStock,
 }: ProductGridProps) {
   return (
     <motion.div variants={itemVariants}>
@@ -985,6 +997,23 @@ function ProductGrid({
 
                 {/* Hover actions overlay */}
                 <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-background/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none group-hover:pointer-events-auto flex justify-end gap-2">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="secondary"
+                        size="icon"
+                        className="h-8 w-8 backdrop-blur-sm hover:bg-emerald-500/20 hover:text-emerald-400"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                        }}
+                      >
+                        <Warehouse className="h-3.5 w-3.5" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-52 p-4" align="center">
+                      <QuickStockPopoverInline product={product} onSave={onQuickStock} />
+                    </PopoverContent>
+                  </Popover>
                   <Button
                     variant="secondary"
                     size="icon"
@@ -1018,6 +1047,100 @@ function ProductGrid({
         </AnimatePresence>
       </div>
     </motion.div>
+  )
+}
+
+// ── Quick Stock Popover ──────────────────────────────────────
+
+interface QuickStockPopoverProps {
+  product: Product
+  onSave: (productId: string, newStock: number) => void
+}
+
+function QuickStockPopover({ product, onSave }: QuickStockPopoverProps) {
+  const [stock, setStock] = useState(product.stockQuantity)
+  const [saving, setSaving] = useState(false)
+
+  const handleSave = async () => {
+    setSaving(true)
+    onSave(product.id, stock)
+    setTimeout(() => setSaving(false), 600)
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <DropdownMenuItem
+          className="gap-2 cursor-pointer"
+          onSelect={(e) => e.preventDefault()}
+        >
+          <Warehouse className="h-3.5 w-3.5" />
+          Quick Stock
+        </DropdownMenuItem>
+      </PopoverTrigger>
+      <PopoverContent className="w-52 p-4" align="end">
+        <QuickStockPopoverInline product={product} onSave={onSave} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function QuickStockPopoverInline({ product, onSave }: QuickStockPopoverProps) {
+  const [stock, setStock] = useState(product.stockQuantity)
+  const [saving, setSaving] = useState(false)
+
+  const handleSave = async () => {
+    setSaving(true)
+    onSave(product.id, stock)
+    setTimeout(() => setSaving(false), 600)
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <div className="flex items-center justify-center h-6 w-6 rounded-md bg-emerald-500/10 text-emerald-400">
+          <Warehouse className="h-3.5 w-3.5" />
+        </div>
+        <span className="text-xs font-semibold text-foreground">Quick Stock</span>
+      </div>
+      <div className="text-[11px] text-muted-foreground truncate">
+        {product.name}
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 shrink-0 rounded-lg border-border/60 hover:bg-rose-500/10 hover:text-rose-400 hover:border-rose-500/30"
+          onClick={() => setStock((prev) => Math.max(0, prev - 1))}
+          disabled={saving || stock <= 0}
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </Button>
+        <span className="text-xl font-bold tabular-nums w-12 text-center">
+          {stock}
+        </span>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 shrink-0 rounded-lg border-border/60 hover:bg-emerald-500/10 hover:text-emerald-400 hover:border-emerald-500/30"
+          onClick={() => setStock((prev) => prev + 1)}
+          disabled={saving}
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      <Button
+        onClick={handleSave}
+        disabled={saving || stock === product.stockQuantity}
+        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm h-8 text-xs"
+      >
+        {saving ? (
+          <Loader2 className="h-3 w-3 animate-spin" />
+        ) : (
+          "Save"
+        )}
+      </Button>
+    </div>
   )
 }
 
@@ -1271,6 +1394,22 @@ export function ProductsView() {
     }
   }
 
+  const handleQuickStock = async (productId: string, newStock: number) => {
+    try {
+      const res = await fetch(`/api/products?id=${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stockQuantity: newStock }),
+      })
+      if (!res.ok) throw new Error("Failed to update stock")
+      toast.success(`Stock updated to ${newStock}`)
+      fetchProducts()
+    } catch (err) {
+      console.error("Failed to update stock:", err)
+      toast.error("Failed to update stock")
+    }
+  }
+
   const handleClearFilters = () => {
     setSearchQuery("")
     setCategoryFilter("all")
@@ -1415,6 +1554,7 @@ export function ProductsView() {
                   setDeleteDialogOpen(true)
                 }}
                 onToggleStatus={handleToggleStatus}
+                onQuickStock={handleQuickStock}
               />
             </motion.div>
           ) : (
@@ -1434,6 +1574,7 @@ export function ProductsView() {
                   setDeleteDialogOpen(true)
                 }}
                 onToggleStatus={handleToggleStatus}
+                onQuickStock={handleQuickStock}
               />
             </motion.div>
           )}

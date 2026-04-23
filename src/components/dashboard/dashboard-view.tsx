@@ -13,6 +13,7 @@ import {
   Wand2,
   Target,
   ArrowUpRight,
+  ArrowDownRight,
   Clock,
   User,
   CheckCircle2,
@@ -26,6 +27,7 @@ import {
   FileText,
   PieChart,
   Gauge,
+  CalendarDays,
 } from "lucide-react"
 import {
   Card,
@@ -64,7 +66,6 @@ import {
   CartesianGrid,
   Cell,
 } from "recharts"
-
 // ── Types matching the actual API response ──────────────────
 
 interface DashboardStats {
@@ -946,6 +947,123 @@ function CustomerInsights({ recentOrders }: CustomerInsightsProps) {
   )
 }
 
+// ── Weekly Summary ──────────────────────────────────────────
+
+const WEEKLY_DATA = [
+  { day: "Sat", orders: 2, revenue: 2100 },
+  { day: "Sun", orders: 3, revenue: 3200 },
+  { day: "Mon", orders: 4, revenue: 3800 },
+  { day: "Tue", orders: 5, revenue: 4200 },
+  { day: "Wed", orders: 3, revenue: 3600 },
+  { day: "Thu", orders: 4, revenue: 4100 },
+  { day: "Today", orders: 3, revenue: 3500 },
+]
+
+function WeeklySummary() {
+  const thisWeekOrders = 24
+  const lastWeekOrders = 18
+  const orderChange = (((thisWeekOrders - lastWeekOrders) / lastWeekOrders) * 100).toFixed(0)
+  const thisWeekRevenue = 24500
+  const lastWeekRevenue = 18200
+  const revenueChange = (((thisWeekRevenue - lastWeekRevenue) / lastWeekRevenue) * 100).toFixed(1)
+  const maxOrders = Math.max(...WEEKLY_DATA.map((d) => d.orders))
+
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="gap-6 card-lift">
+        <CardHeader className="pb-0">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400 icon-glow">
+                <CalendarDays className="h-4 w-4" />
+              </div>
+              <div>
+                <CardTitle className="text-base">Weekly Summary</CardTitle>
+                <CardDescription className="mt-0.5 text-xs">
+                  Performance overview for this week
+                </CardDescription>
+              </div>
+            </div>
+            <Badge variant="secondary" className="text-[10px] font-normal bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+              This Week
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-4">
+            {/* Orders comparison */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Orders</span>
+                <div className="flex items-center gap-1">
+                  {Number(orderChange) >= 0 ? (
+                    <ArrowUpRight className="h-3 w-3 text-emerald-400" />
+                  ) : (
+                    <ArrowDownRight className="h-3 w-3 text-rose-400" />
+                  )}
+                  <span className={`text-xs font-semibold ${Number(orderChange) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                    {Number(orderChange) >= 0 ? "+" : ""}{orderChange}%
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold">{thisWeekOrders}</span>
+                <span className="text-xs text-muted-foreground">vs {lastWeekOrders}</span>
+              </div>
+            </div>
+
+            {/* Revenue comparison */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Revenue</span>
+                <div className="flex items-center gap-1">
+                  {Number(revenueChange) >= 0 ? (
+                    <ArrowUpRight className="h-3 w-3 text-emerald-400" />
+                  ) : (
+                    <ArrowDownRight className="h-3 w-3 text-rose-400" />
+                  )}
+                  <span className={`text-xs font-semibold ${Number(revenueChange) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                    {Number(revenueChange) >= 0 ? "+" : ""}{revenueChange}%
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold">{formatCurrency(thisWeekRevenue)}</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground">
+                Last week: {formatCurrency(lastWeekRevenue)}
+              </span>
+            </div>
+          </div>
+
+          {/* Mini sparkline bar chart */}
+          <div className="mt-4 pt-4 border-t border-border/50">
+            <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-3">
+              Daily orders this week
+            </p>
+            <div className="flex items-end justify-between gap-2 h-16">
+              {WEEKLY_DATA.map((d, i) => (
+                <div key={d.day} className="flex flex-col items-center gap-1 flex-1">
+                  <motion.div
+                    className={`w-full rounded-sm ${d.day === "Today" ? "bg-emerald-500" : "bg-emerald-500/30"}`}
+                    initial={{ height: 0 }}
+                    animate={{ height: `${(d.orders / maxOrders) * 100}%` }}
+                    transition={{ duration: 0.6, ease: "easeOut", delay: i * 0.08 }}
+                    style={{ minHeight: "4px" }}
+                  />
+                  <span className={`text-[9px] ${d.day === "Today" ? "text-emerald-400 font-semibold" : "text-muted-foreground"}`}>
+                    {d.day.slice(0, 3)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
 // ── Mock chart data ──────────────────────────────────────────
 
 const orderStatusData = [
@@ -1401,6 +1519,9 @@ export function DashboardView() {
 
       {/* Analytics Charts */}
       <DashboardCharts />
+
+      {/* Weekly Summary */}
+      <WeeklySummary />
 
       {/* Store Performance Score */}
       <PerformanceScore

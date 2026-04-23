@@ -64,7 +64,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Zap } from "lucide-react"
+import { Zap, CheckSquare, XCircle } from "lucide-react"
 
 // ── Types matching actual API response ──────────────────────
 
@@ -373,9 +373,12 @@ interface CommentCardProps {
   onQuickReply: (comment: Comment, text: string) => void
   onMarkOrder: (comment: Comment) => void
   onCreateOrder: (comment: Comment) => void
+  selectMode?: boolean
+  isSelected?: boolean
+  onToggleSelect?: (commentId: string) => void
 }
 
-function CommentCard({ comment, starRating, onStarRatingChange, onAutoReply, onQuickReply, onMarkOrder, onCreateOrder }: CommentCardProps) {
+function CommentCard({ comment, starRating, onStarRatingChange, onAutoReply, onQuickReply, onMarkOrder, onCreateOrder, selectMode, isSelected, onToggleSelect }: CommentCardProps) {
   const [expanded, setExpanded] = useState(false)
   const sentConf = sentimentConfig(comment.sentiment)
   const SentIcon = sentConf.icon
@@ -389,7 +392,7 @@ function CommentCard({ comment, starRating, onStarRatingChange, onAutoReply, onQ
 
   return (
     <motion.div variants={cardHover} initial="rest" whileHover="hover">
-      <Card className="gap-0 group hover:border-emerald-500/20 transition-colors duration-300 overflow-hidden relative">
+      <Card className={`gap-0 group hover:border-emerald-500/20 transition-colors duration-300 overflow-hidden relative ${isSelected ? "border-emerald-500/50 bg-emerald-500/5" : ""}`}>
         {/* Auto-replied indicator stripe */}
         {comment.isAutoReplied && (
           <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
@@ -402,6 +405,15 @@ function CommentCard({ comment, starRating, onStarRatingChange, onAutoReply, onQ
         <CardContent className="p-4 space-y-3">
           {/* Author row */}
           <div className="flex items-start gap-3">
+            {selectMode && onToggleSelect && (
+              <div className="flex items-center pt-0.5 shrink-0">
+                <Checkbox
+                  checked={isSelected}
+                  onCheckedChange={() => onToggleSelect(comment.id)}
+                  className="h-4 w-4 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                />
+              </div>
+            )}
             <Avatar className={`h-10 w-10 border ${avatarColor}`}>
               <AvatarFallback className={`${avatarColor.split(" ").slice(1).join(" ")} text-xs font-bold`}>
                 {initial}
@@ -809,6 +821,9 @@ export function CommentsView() {
   const [autoReplyComment, setAutoReplyComment] = useState<Comment | null>(null)
   const [quickReplyText, setQuickReplyText] = useState("")
   const [createOrderComment, setCreateOrderComment] = useState<Comment | null>(null)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedComments, setSelectedComments] = useState<Set<string>>(new Set())
+  const [bulkActionLoading, setBulkActionLoading] = useState(false)
 
   const fetchComments = useCallback(async () => {
     setLoading(true)
@@ -899,6 +914,82 @@ export function CommentsView() {
     priorityFilter !== "all",
   ].filter(Boolean).length
 
+  const toggleSelect = useCallback((commentId: string) => {
+    setSelectedComments((prev) => {
+      const next = new Set(prev)
+      if (next.has(commentId)) {
+        next.delete(commentId)
+      } else {
+        next.add(commentId)
+      }
+      return next
+    })
+  }, [])
+
+  const clearSelection = useCallback(() => {
+    setSelectedComments(new Set())
+  }, [])
+
+  const handleReplyAll = async () => {
+    if (selectedComments.size === 0) return
+    setBulkActionLoading(true)
+    const selected = comments.filter((c) => selectedComments.has(c.id) && !c.isAutoReplied)
+    if (selected.length === 0) {
+      toast.info("All selected comments are already replied to")
+      setBulkActionLoading(false)
+      return
+    }
+    const results = await Promise.allSettled(
+      selected.map((c) =>
+        fetch("/api/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reply", commentId: c.id }),
+        }).then((res) => {
+          if (!res.ok) throw new Error("Failed")
+          return res.json()
+        })
+      )
+    )
+    const succeeded = results.filter((r) => r.status === "fulfilled").length
+    const failed = results.filter((r) => r.status === "rejected").length
+    if (succeeded > 0) toast.success(`Replied to ${succeeded} comment${succeeded > 1 ? "s" : ""}`)
+    if (failed > 0) toast.error(`Failed to reply to ${failed} comment${failed > 1 ? "s" : ""}`)
+    if (succeeded > 0) fetchComments()
+    setBulkActionLoading(false)
+    clearSelection()
+  }
+
+  const handleMarkAllOrders = async () => {
+    if (selectedComments.size === 0) return
+    setBulkActionLoading(true)
+    const selected = comments.filter((c) => selectedComments.has(c.id) && !c.isOrder)
+    if (selected.length === 0) {
+      toast.info("All selected comments are already marked as orders")
+      setBulkActionLoading(false)
+      return
+    }
+    const results = await Promise.allSettled(
+      selected.map((c) =>
+        fetch(`/api/comments?id=${c.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isOrder: true }),
+        }).then((res) => {
+          if (!res.ok) throw new Error("Failed")
+          return res.json()
+        })
+      )
+    )
+    const succeeded = results.filter((r) => r.status === "fulfilled").length
+    const failed = results.filter((r) => r.status === "rejected").length
+    if (succeeded > 0) toast.success(`Marked ${succeeded} comment${succeeded > 1 ? "s" : ""} as orders`)
+    if (failed > 0) toast.error(`Failed to mark ${failed} comment${failed > 1 ? "s" : ""}`)
+    if (succeeded > 0) fetchComments()
+    setBulkActionLoading(false)
+    clearSelection()
+  }
+
   const handleMarkOrder = async (comment: Comment) => {
     if (comment.isAutoReplied) return
     try {
@@ -953,6 +1044,9 @@ export function CommentsView() {
               <Clock className="h-3 w-3" />
               {stats.pending} Pending
             </Badge>
+            <Button variant="ghost" size="icon" className={`h-8 w-8 ${selectMode ? "bg-emerald-500/10 text-emerald-400" : ""}`} onClick={() => { setSelectMode(!selectMode); clearSelection() }}>
+              <CheckSquare className="h-4 w-4" />
+            </Button>
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={fetchComments}>
               <RefreshCw className="h-4 w-4" />
             </Button>
@@ -1089,6 +1183,9 @@ export function CommentsView() {
                   onQuickReply={(c, text) => { setQuickReplyText(text); setAutoReplyComment(c) }}
                   onMarkOrder={handleMarkOrder}
                   onCreateOrder={setCreateOrderComment}
+                  selectMode={selectMode}
+                  isSelected={selectedComments.has(comment.id)}
+                  onToggleSelect={toggleSelect}
                 />
               </motion.div>
             ))}
@@ -1108,6 +1205,55 @@ export function CommentsView() {
         open={!!createOrderComment}
         onClose={() => setCreateOrderComment(null)}
       />
+
+      {/* Floating Bulk Action Bar */}
+      <AnimatePresence>
+        {selectMode && selectedComments.size > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 400, damping: 30 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
+          >
+            <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-600/95 backdrop-blur-xl border border-emerald-500/30 shadow-xl shadow-emerald-500/20">
+              <span className="text-sm font-semibold text-white mr-1">
+                {selectedComments.size} selected
+              </span>
+              <Separator orientation="vertical" className="h-6 w-px bg-emerald-400/30" />
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs font-medium gap-1.5 text-white hover:bg-white/15 hover:text-white"
+                onClick={handleReplyAll}
+                disabled={bulkActionLoading}
+              >
+                {bulkActionLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                Reply All
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs font-medium gap-1.5 text-white hover:bg-white/15 hover:text-white"
+                onClick={handleMarkAllOrders}
+                disabled={bulkActionLoading}
+              >
+                {bulkActionLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShoppingCart className="h-3.5 w-3.5" />}
+                Mark as Orders
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs font-medium gap-1.5 text-white/70 hover:bg-white/15 hover:text-white"
+                onClick={clearSelection}
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Clear
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   )
 }

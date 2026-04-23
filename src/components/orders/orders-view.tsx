@@ -1951,6 +1951,7 @@ function PipelineView({ orders, onView }: PipelineViewProps) {
 interface OrdersTableProps {
   orders: Order[]
   onView: (order: Order) => void
+  onClone: (order: Order) => void
   onDelete: (order: Order) => void
   onUpdateStatus: (order: Order) => void
   onCreateCourier: (order: Order) => void
@@ -2022,6 +2023,7 @@ function BulkActionBar({ selectedCount, onClearSelection, onBulkStatusUpdate, up
 function OrdersTable({
   orders,
   onView,
+  onClone,
   onDelete,
   onUpdateStatus,
   onCreateCourier,
@@ -2185,6 +2187,13 @@ function OrdersTable({
                                 View Details
                               </DropdownMenuItem>
                               <DropdownMenuItem
+                                onClick={() => onClone(order)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                                Clone
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
                                 onClick={() => onUpdateStatus(order)}
                                 className="gap-2 cursor-pointer"
                               >
@@ -2339,6 +2348,23 @@ export function OrdersView() {
   const handleOpenNewOrder = () => {
     setOrderFormData(EMPTY_ORDER_FORM)
     setNewOrderDialogOpen(true)
+  }
+
+  const handleCloneOrder = (order: Order) => {
+    const unitPrice = order.quantity > 0 ? order.totalPrice / order.quantity : 0
+    setOrderFormData({
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      customerAddress: order.customerAddress,
+      productId: order.productId || "",
+      quantity: String(order.quantity),
+      unitPrice: String(unitPrice),
+      note: order.note || "",
+      paymentMethod: order.paymentMethod || "cod",
+      paymentNote: "",
+    })
+    setNewOrderDialogOpen(true)
+    toast.success("Order duplicated — review and create")
   }
 
   const handleCreateOrder = async () => {
@@ -2749,6 +2775,7 @@ export function OrdersView() {
         <OrdersTable
           orders={filteredOrders}
           onView={handleViewOrder}
+          onClone={handleCloneOrder}
           onDelete={handleDeleteOrder}
           onUpdateStatus={handleUpdateStatus}
           onCreateCourier={handleCreateCourier}

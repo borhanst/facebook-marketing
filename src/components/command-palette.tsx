@@ -457,6 +457,12 @@ function CommandListWrapper({
                 </kbd>
               </div>
               <div className="flex items-center justify-between py-1">
+                <span className="text-[11px] text-muted-foreground/60">Quick pages</span>
+                <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">
+                  ⌘1-9
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between py-1">
                 <span className="text-[11px] text-muted-foreground/60">Select</span>
                 <div className="flex gap-0.5">
                   <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">↑</kbd>
@@ -474,6 +480,12 @@ function CommandListWrapper({
                 <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">
                   Esc
                 </kbd>
+              </div>
+            </div>
+            <div className="mt-1.5 pt-1.5 border-t border-border/20 px-2">
+              <div className="text-[10px] text-muted-foreground/40 leading-relaxed">
+                <span className="text-muted-foreground/50 font-medium">Quick Page Navigation:</span>
+                <span className="ml-1">⌘1 Dashboard · ⌘2 Pages · ⌘3 Products · ⌘4 Posts · ⌘5 Marketing · ⌘6 Comments · ⌘7 Orders · ⌘8 Revenue · ⌘9 Settings</span>
               </div>
             </div>
           </div>

@@ -925,3 +925,80 @@
   opacity: 1;
   transform: scale(1);
 }
+
+/* ── Round 7 Styling Improvements ────────────────────────── */
+
+/* 1. Empty state glow — soft emerald radial gradient behind icons */
+.empty-state-glow {
+  position: relative;
+}
+.empty-state-glow::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    oklch(0.6 0.18 165 / 15%),
+    oklch(0.6 0.15 165 / 5%) 50%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+.empty-state-glow > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 2. Stat trend up arrow — animated emerald arrow with bounce */
+@keyframes trend-bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.stat-trend-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: oklch(0.65 0.2 165);
+  animation: trend-bounce 1.5s ease-in-out infinite;
+}
+.stat-trend-up::before {
+  content: "↑";
+  font-size: 0.75em;
+  font-weight: 700;
+}
+
+/* 3. Pulse ring — animated ring pulse for notifications/live indicators */
+@keyframes pulse-ring-expand {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+.pulse-ring {
+  position: relative;
+}
+.pulse-ring::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid oklch(0.6 0.18 165 / 40%);
+  animation: pulse-ring-expand 1.5s ease-out infinite;
+  pointer-events: none;
+}
