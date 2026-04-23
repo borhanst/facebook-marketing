@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { toast } from "sonner"
 import {
   DollarSign,
@@ -159,6 +161,16 @@ function formatDate(dateStr: string): string {
   })
 }
 
+function getDayLabel(dateStr: string): string {
+  const date = new Date(dateStr)
+  const today = new Date()
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+  if (date.toDateString() === today.toDateString()) return "Today"
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday"
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+}
+
 function downloadCSV(headers: string[], rows: string[][], filename: string) {
   const csvContent = [
     headers.join(","),
@@ -205,6 +217,108 @@ function isThisMonth(dateStr: string): boolean {
   const date = new Date(dateStr)
   const today = new Date()
   return date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear()
+}
+
+// ── Revenue Chart ────────────────────────────────────────────
+
+const revenueChartConfig: ChartConfig = {
+  revenue: {
+    label: "Revenue",
+    color: "hsl(160, 84%, 39%)",
+  },
+}
+
+interface RevenueChartProps {
+  revenues: Revenue[]
+}
+
+function RevenueChart({ revenues }: RevenueChartProps) {
+  const chartData = useMemo(() => {
+    const dayMap: Record<string, number> = {}
+    const today = new Date()
+
+    // Initialize last 7 days with 0
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today)
+      d.setDate(today.getDate() - i)
+      const key = d.toISOString().split("T")[0]
+      dayMap[key] = 0
+    }
+
+    // Sum revenue amounts per day
+    revenues.forEach((r) => {
+      const day = new Date(r.createdAt).toISOString().split("T")[0]
+      if (day in dayMap) {
+        dayMap[day] += r.amount
+      }
+    })
+
+    return Object.entries(dayMap).map(([date, amount]) => ({
+      date,
+      label: getDayLabel(date),
+      revenue: amount,
+    }))
+  }, [revenues])
+
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+        <CardHeader className="pb-2">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <TrendingUp className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-sm font-semibold">Revenue Trend</CardTitle>
+              <CardDescription className="text-xs mt-0.5">Daily revenue over the last 7 days</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <ChartContainer config={revenueChartConfig} className="h-[280px] w-full">
+            <LineChart data={chartData} margin={{ top: 5, right: 10, left: 10, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+              <XAxis
+                dataKey="label"
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                tickFormatter={(v) => `৳${(v / 1000).toFixed(v >= 1000 ? 0 : 0)}${v >= 1000 ? "k" : ""}`}
+              />
+              <Tooltip
+                content={({ active, payload, label }) => {
+                  if (!active || !payload?.length) return null
+                  return (
+                    <div className="border-border/50 bg-background rounded-lg border px-3 py-2 text-xs shadow-xl">
+                      <p className="font-medium text-foreground mb-1">{label}</p>
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-2 rounded-full bg-emerald-500" />
+                        <span className="text-muted-foreground">Revenue:</span>
+                        <span className="text-emerald-400 font-semibold">{formatBDT(payload[0].value as number)}</span>
+                      </div>
+                    </div>
+                  )
+                }}
+              />
+              <Line
+                type="monotone"
+                dataKey="revenue"
+                stroke="hsl(160, 84%, 39%)"
+                strokeWidth={2.5}
+                dot={{ r: 4, fill: "hsl(160, 84%, 39%)", strokeWidth: 0 }}
+                activeDot={{ r: 6, fill: "hsl(160, 84%, 39%)", strokeWidth: 2, stroke: "hsl(var(--background))" }}
+              />
+            </LineChart>
+          </ChartContainer>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
 }
 
 // ── Skeleton loaders ──────────────────────────────────────────
@@ -299,13 +413,13 @@ function StatsRow({ revenues }: StatsRowProps) {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.title} className="group gap-4 hover:border-emerald-500/30 transition-colors duration-300 py-4">
+            <Card key={card.title} className="group gap-4 glow-card py-4">
               <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
                 </CardDescription>
                 <div
-                  className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${card.iconBgClass}`}
+                  className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-all duration-300 group-hover:scale-110 icon-glow ${card.iconBgClass}`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
@@ -1032,6 +1146,9 @@ export function RevenueView() {
         <>
           {/* Stats Row */}
           <StatsRow revenues={revenues} />
+
+          {/* Revenue Trend Chart */}
+          <RevenueChart revenues={revenues} />
 
           {/* Table + Summary Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

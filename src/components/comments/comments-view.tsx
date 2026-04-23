@@ -35,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Separator } from "@/components/ui/separator"
 import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 import {
   Avatar,
   AvatarFallback,
@@ -234,6 +235,115 @@ function CommentCardSkeleton() {
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+// ── Sentiment Summary Component ────────────────────────────────
+
+interface SentimentSummaryProps {
+  positiveCount: number
+  neutralCount: number
+  negativeCount: number
+  total: number
+}
+
+function SentimentSummary({ positiveCount, neutralCount, negativeCount, total }: SentimentSummaryProps) {
+  const positivePct = total > 0 ? Math.round((positiveCount / total) * 100) : 0
+  const neutralPct = total > 0 ? Math.round((neutralCount / total) * 100) : 0
+  const negativePct = total > 0 ? Math.round((negativeCount / total) * 100) : 0
+
+  const cards = [
+    {
+      label: "Positive",
+      count: positiveCount,
+      pct: positivePct,
+      icon: ThumbsUp,
+      color: "emerald",
+      bgIcon: "bg-emerald-500/10 text-emerald-400",
+      barColor: "bg-emerald-500",
+      barTrack: "bg-emerald-500/15",
+      textColor: "text-emerald-400",
+    },
+    {
+      label: "Neutral",
+      count: neutralCount,
+      pct: neutralPct,
+      icon: Minus,
+      color: "zinc",
+      bgIcon: "bg-zinc-500/10 text-zinc-400",
+      barColor: "bg-zinc-500",
+      barTrack: "bg-zinc-500/15",
+      textColor: "text-zinc-400",
+    },
+    {
+      label: "Negative",
+      count: negativeCount,
+      pct: negativePct,
+      icon: ThumbsDown,
+      color: "rose",
+      bgIcon: "bg-rose-500/10 text-rose-400",
+      barColor: "bg-rose-500",
+      barTrack: "bg-rose-500/15",
+      textColor: "text-rose-400",
+    },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {cards.map((card) => {
+          const Icon = card.icon
+          return (
+            <motion.div
+              key={card.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 340, damping: 24 }}
+            >
+              <Card className="gap-0 overflow-hidden">
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`flex items-center justify-center h-8 w-8 rounded-lg ${card.bgIcon}`}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {card.label}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className={`text-lg font-bold ${card.textColor}`}>
+                        {card.count}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Progress bar */}
+                  <div className="space-y-1.5">
+                    <div className={`h-1.5 w-full rounded-full ${card.barTrack} overflow-hidden`}>
+                      <motion.div
+                        className={`h-full rounded-full ${card.barColor}`}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${card.pct}%` }}
+                        transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-muted-foreground">
+                        {card.pct}% of total
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {card.count} / {total}
+                      </span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )
+        })}
+      </div>
+    </motion.div>
   )
 }
 
@@ -651,7 +761,10 @@ export function CommentsView() {
     const total = comments.length
     const autoReplied = comments.filter((c) => c.isAutoReplied).length
     const pending = total - autoReplied
-    return { total, autoReplied, pending }
+    const positiveCount = comments.filter((c) => c.sentiment === "positive").length
+    const neutralCount = comments.filter((c) => c.sentiment === "neutral").length
+    const negativeCount = comments.filter((c) => c.sentiment === "negative").length
+    return { total, autoReplied, pending, positiveCount, neutralCount, negativeCount }
   }, [comments])
 
   const filtered = useMemo(() => {
@@ -755,6 +868,16 @@ export function CommentsView() {
             </Button>
           </div>
         </motion.div>
+      )}
+
+      {/* Sentiment Analytics Summary */}
+      {!loading && comments.length > 0 && (
+        <SentimentSummary
+          positiveCount={stats.positiveCount}
+          neutralCount={stats.neutralCount}
+          negativeCount={stats.negativeCount}
+          total={stats.total}
+        />
       )}
 
       {/* Filter bar */}

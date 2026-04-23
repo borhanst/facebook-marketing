@@ -17,6 +17,8 @@ import {
   Filter,
   Loader2,
   X,
+  LayoutGrid,
+  List,
 } from "lucide-react"
 import {
   Card,
@@ -130,6 +132,16 @@ const rowVariants = {
     transition: { delay: i * 0.04, type: "spring", stiffness: 300, damping: 24 },
   }),
   exit: { opacity: 0, x: 12, transition: { duration: 0.2 } },
+}
+
+const gridCardVariants = {
+  hidden: { opacity: 0, scale: 0.92 },
+  visible: (i: number) => ({
+    opacity: 1,
+    scale: 1,
+    transition: { delay: i * 0.05, type: "spring", stiffness: 300, damping: 24 },
+  }),
+  exit: { opacity: 0, scale: 0.92, transition: { duration: 0.2 } },
 }
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -731,6 +743,196 @@ function ProductsTable({
   )
 }
 
+// ── Product Grid Component ──────────────────────────────────────
+
+interface ProductGridProps {
+  products: Product[]
+  onEdit: (product: Product) => void
+  onDelete: (product: Product) => void
+  onToggleStatus: (product: Product) => void
+}
+
+function ProductGrid({
+  products,
+  onEdit,
+  onDelete,
+  onToggleStatus,
+}: ProductGridProps) {
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <AnimatePresence mode="popLayout">
+          {products.map((product, i) => (
+            <motion.div
+              key={product.id}
+              custom={i}
+              variants={gridCardVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              layout
+            >
+              <Card className="glow-card gap-0 overflow-hidden group cursor-pointer relative h-full"
+                onClick={() => onEdit(product)}
+              >
+                {/* Image / Placeholder */}
+                <div className="aspect-[4/3] bg-muted/40 border-b border-border/40 relative overflow-hidden">
+                  {product.imageUrl ? (
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement
+                        target.style.display = "none"
+                        const parent = target.parentElement
+                        if (parent) {
+                          const placeholder = parent.querySelector('.placeholder-icon')
+                          if (placeholder) (placeholder as HTMLElement).style.display = "flex"
+                        }
+                      }}
+                    />
+                  ) : null}
+                  <div className={`placeholder-icon absolute inset-0 flex items-center justify-center ${product.imageUrl ? 'hidden' : ''}`}>
+                    <div className="flex items-center justify-center h-14 w-14 rounded-2xl bg-muted/70 border border-border/50">
+                      <ImageIcon className="h-7 w-7 text-muted-foreground/60" />
+                    </div>
+                  </div>
+
+                  {/* Status badge */}
+                  <div className="absolute top-3 right-3">
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] font-medium gap-1 backdrop-blur-sm ${
+                        product.status === "active"
+                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                          : "bg-muted/60 text-muted-foreground border-border/50"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          product.status === "active"
+                            ? "bg-emerald-400"
+                            : "bg-muted-foreground/40"
+                        }`}
+                      />
+                      {product.status === "active" ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+
+                  {/* Stock warning badge */}
+                  {product.stockQuantity > 0 && product.stockQuantity <= 10 && (
+                    <div className="absolute top-3 left-3">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-medium gap-1 bg-amber-500/20 text-amber-300 border-amber-500/30 backdrop-blur-sm"
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        Low Stock
+                      </Badge>
+                    </div>
+                  )}
+                  {product.stockQuantity === 0 && (
+                    <div className="absolute top-3 left-3">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-medium gap-1 bg-rose-500/20 text-rose-300 border-rose-500/30 backdrop-blur-sm"
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        Out of Stock
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+
+                {/* Content */}
+                <CardContent className="p-4 space-y-3 flex-1 flex flex-col">
+                  {/* Category badge */}
+                  {product.category && (
+                    <Badge
+                      variant="secondary"
+                      className="text-[10px] font-medium bg-muted/70 text-muted-foreground border-border/50 w-fit"
+                    >
+                      {product.category}
+                    </Badge>
+                  )}
+
+                  {/* Product name */}
+                  <h3 className="text-sm font-semibold text-foreground leading-tight line-clamp-2 min-h-[2.5rem]">
+                    {product.name}
+                  </h3>
+
+                  {/* Description */}
+                  {product.description && (
+                    <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                      {product.description}
+                    </p>
+                  )}
+
+                  {/* Spacer */}
+                  <div className="flex-1" />
+
+                  {/* Price and stock row */}
+                  <div className="flex items-end justify-between pt-2 border-t border-border/40">
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-0.5">Price</p>
+                      <span className="text-base font-bold text-emerald-400">
+                        {formatPrice(product.price, product.currency)}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs text-muted-foreground mb-0.5">Stock</p>
+                      <span className={`text-sm font-semibold ${
+                        product.stockQuantity === 0
+                          ? "text-rose-400"
+                          : product.stockQuantity <= 10
+                            ? "text-amber-400"
+                            : "text-foreground"
+                      }`}>
+                        {product.stockQuantity} units
+                      </span>
+                    </div>
+                  </div>
+                </CardContent>
+
+                {/* Hover actions overlay */}
+                <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-background/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none group-hover:pointer-events-auto flex justify-end gap-2">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-8 w-8 backdrop-blur-sm"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onToggleStatus(product)
+                    }}
+                  >
+                    {product.status === "active" ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-8 w-8 backdrop-blur-sm hover:bg-rose-500/20 hover:text-rose-400"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onDelete(product)
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </Card>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  )
+}
+
 // ── Delete Confirmation Dialog ─────────────────────────────────
 
 interface DeleteDialogProps {
@@ -805,6 +1007,7 @@ export function ProductsView() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("all")
+  const [viewMode, setViewMode] = useState<"table" | "grid">("table")
 
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -1017,13 +1220,42 @@ export function ProductsView() {
             </Badge>
           </div>
         </div>
-        <Button
-          onClick={handleOpenAdd}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Add Product
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          {/* View mode toggle */}
+          <div className="flex items-center rounded-lg border border-border/60 bg-muted/30 p-0.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`h-7 w-7 rounded-md transition-all ${
+                viewMode === "table"
+                  ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 hover:text-white"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
+              }`}
+              onClick={() => setViewMode("table")}
+            >
+              <List className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`h-7 w-7 rounded-md transition-all ${
+                viewMode === "grid"
+                  ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 hover:text-white"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
+              }`}
+              onClick={() => setViewMode("grid")}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <Button
+            onClick={handleOpenAdd}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none"
+          >
+            <Plus className="h-4 w-4" />
+            Add Product
+          </Button>
+        </div>
       </motion.div>
 
       {/* Filter Bar */}
@@ -1045,17 +1277,47 @@ export function ProductsView() {
       {/* No Results */}
       {hasNoResults && <NoResults onClear={handleClearFilters} />}
 
-      {/* Products Table */}
+      {/* Products View (Table or Grid) */}
       {!hasNoProducts && !hasNoResults && (
-        <ProductsTable
-          products={filteredProducts}
-          onEdit={handleOpenEdit}
-          onDelete={(p) => {
-            setDeletingProduct(p)
-            setDeleteDialogOpen(true)
-          }}
-          onToggleStatus={handleToggleStatus}
-        />
+        <AnimatePresence mode="wait">
+          {viewMode === "table" ? (
+            <motion.div
+              key="table-view"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ProductsTable
+                products={filteredProducts}
+                onEdit={handleOpenEdit}
+                onDelete={(p) => {
+                  setDeletingProduct(p)
+                  setDeleteDialogOpen(true)
+                }}
+                onToggleStatus={handleToggleStatus}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="grid-view"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ProductGrid
+                products={filteredProducts}
+                onEdit={handleOpenEdit}
+                onDelete={(p) => {
+                  setDeletingProduct(p)
+                  setDeleteDialogOpen(true)
+                }}
+                onToggleStatus={handleToggleStatus}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       )}
 
       {/* Add/Edit Dialog */}

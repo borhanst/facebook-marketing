@@ -1,10 +1,12 @@
 "use client"
 
+import { useState } from "react"
+import { motion, AnimatePresence } from "framer-motion"
 import { useNavStore } from "@/stores/use-nav-store"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
-import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink } from "lucide-react"
+import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink, Check, CheckCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -26,7 +28,15 @@ const navLabels: Record<string, string> = {
   settings: "Settings",
 }
 
-const notifications = [
+interface Notification {
+  id: number
+  type: string
+  title: string
+  time: string
+  unread: boolean
+}
+
+const initialNotifications: Notification[] = [
   { id: 1, type: "order", title: "New order from Sakib Hasan", time: "2 min ago", unread: true },
   { id: 2, type: "comment", title: "New comment on T-Shirt post", time: "15 min ago", unread: true },
   { id: 3, type: "payment", title: "Payment confirmed - ৳2,499", time: "1 hour ago", unread: true },
@@ -53,8 +63,25 @@ function notificationIconColor(type: string) {
   return colors[type] || "bg-muted text-muted-foreground"
 }
 
+function formatTimestamp(timeStr: string): string {
+  return timeStr
+}
+
 export function Header() {
   const { activeNav } = useNavStore()
+  const [notifications, setNotifications] = useState<Notification[]>(initialNotifications)
+  const [open, setOpen] = useState(false)
+
+  const unreadCount = notifications.filter((n) => n.unread).length
+
+  const handleMarkAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+  }
+
+  const handleViewAll = () => {
+    setOpen(false)
+    window.dispatchEvent(new CustomEvent("navigate", { detail: "orders" }))
+  }
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/50 px-4 md:px-6 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -83,58 +110,110 @@ export function Header() {
           </kbd>
         </div>
 
-        <Popover>
+        <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="icon" className="h-9 w-9 relative cursor-pointer">
               <Bell className="h-4 w-4" />
-              <span className="absolute -top-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-rose-500 text-[8px] text-white flex items-center justify-center font-bold">
-                3
-              </span>
+              <AnimatePresence>
+                {unreadCount > 0 && (
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    exit={{ scale: 0 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                    className="absolute -top-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-rose-500 text-[8px] text-white flex items-center justify-center font-bold"
+                  >
+                    {unreadCount}
+                    <motion.span
+                      className="absolute inset-0 rounded-full bg-rose-500"
+                      animate={{ scale: [1, 1.8, 1], opacity: [0.5, 0, 0.5] }}
+                      transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                    />
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 p-0">
             <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
-              <h3 className="text-sm font-semibold text-foreground">Notifications</h3>
-              <span className="text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
-                3 new
-              </span>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground">Notifications</h3>
+                {unreadCount > 0 && (
+                  <motion.span
+                    key={unreadCount}
+                    initial={{ scale: 0.8 }}
+                    animate={{ scale: 1 }}
+                    className="text-[11px] font-medium text-rose-400 bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 rounded-full"
+                  >
+                    {unreadCount} new
+                  </motion.span>
+                )}
+              </div>
+              {unreadCount > 0 && (
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={handleMarkAllRead}
+                  className="flex items-center gap-1 text-[11px] font-medium text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer"
+                >
+                  <CheckCheck className="h-3 w-3" />
+                  Mark all as read
+                </motion.button>
+              )}
             </div>
             <ScrollArea className="max-h-72">
               <div className="py-1">
-                {notifications.map((notification) => {
-                  const Icon = notificationIcon(notification.type)
-                  const iconColor = notificationIconColor(notification.type)
-                  return (
-                    <button
-                      key={notification.id}
-                      className="flex items-start gap-3 w-full px-4 py-3 text-left hover:bg-muted/50 transition-colors cursor-pointer"
-                    >
-                      <div className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 ${iconColor}`}>
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm text-foreground/90 leading-snug truncate">
-                            {notification.title}
-                          </p>
-                          {notification.unread && (
-                            <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                          )}
+                <AnimatePresence initial={false}>
+                  {notifications.map((notification, index) => {
+                    const Icon = notificationIcon(notification.type)
+                    const iconColor = notificationIconColor(notification.type)
+                    return (
+                      <motion.button
+                        key={notification.id}
+                        layout
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: 8 }}
+                        transition={{ delay: index * 0.03, type: "spring", stiffness: 300, damping: 25 }}
+                        whileHover={{ backgroundColor: "hsl(var(--muted) / 0.5)", x: 2 }}
+                        className="flex items-start gap-3 w-full px-4 py-3 text-left transition-colors cursor-pointer"
+                      >
+                        <div className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 ${iconColor}`}>
+                          <Icon className="h-4 w-4" />
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                          {notification.time}
-                        </p>
-                      </div>
-                    </button>
-                  )
-                })}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm text-foreground/90 leading-snug truncate">
+                              {notification.title}
+                            </p>
+                            {notification.unread && (
+                              <motion.span
+                                layoutId={`unread-${notification.id}`}
+                                className="h-2 w-2 rounded-full bg-emerald-500 shrink-0"
+                                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                              />
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            {formatTimestamp(notification.time)}
+                          </p>
+                        </div>
+                      </motion.button>
+                    )
+                  })}
+                </AnimatePresence>
               </div>
             </ScrollArea>
             <div className="border-t border-border/50 px-4 py-2.5">
-              <button className="flex items-center justify-center gap-1.5 w-full text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+              <motion.button
+                whileHover={{ scale: 1.02, x: 2 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={handleViewAll}
+                className="flex items-center justify-center gap-1.5 w-full text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              >
                 View All Notifications
                 <ExternalLink className="h-3 w-3" />
-              </button>
+              </motion.button>
             </div>
           </PopoverContent>
         </Popover>

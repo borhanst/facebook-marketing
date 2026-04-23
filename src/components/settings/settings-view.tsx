@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState, useCallback, useMemo } from "react"
 import { motion } from "framer-motion"
 import { toast } from "sonner"
 import {
@@ -15,6 +15,10 @@ import {
   EyeOff,
   Loader2,
   Zap,
+  CheckCircle2,
+  Sparkles,
+  ShieldCheck,
+  ToggleLeft,
 } from "lucide-react"
 import {
   Card,
@@ -211,21 +215,24 @@ function SectionHeader({
   icon: Icon,
   title,
   description,
+  completion,
 }: {
   icon: React.ElementType
   title: string
   description: string
+  completion?: React.ReactNode
 }) {
   return (
     <CardHeader className="pb-4">
       <div className="flex items-center gap-3">
-        <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0">
+        <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0 icon-glow">
           <Icon className="h-5 w-5" />
         </div>
-        <div>
+        <div className="flex-1 min-w-0">
           <CardTitle className="text-base font-semibold">{title}</CardTitle>
           <CardDescription className="text-xs mt-0.5">{description}</CardDescription>
         </div>
+        {completion && <div className="shrink-0">{completion}</div>}
       </div>
     </CardHeader>
   )
@@ -262,6 +269,124 @@ function SwitchField({
         onCheckedChange={onCheckedChange}
       />
     </div>
+  )
+}
+
+// ── Settings Overview Banner ──────────────────────────────────
+
+function SettingsOverviewBanner({
+  settings,
+  configuredCount,
+  totalSections,
+}: {
+  settings: SettingsData
+  configuredCount: number
+  totalSections: number
+}) {
+  const businessName = settings.businessName || "SocialSell"
+
+  const sparkles = [
+    { top: "15%", left: "6%", delay: "0s", size: "h-1.5 w-1.5" },
+    { top: "20%", left: "88%", delay: "1s", size: "h-1 w-1" },
+    { top: "65%", left: "12%", delay: "1.8s", size: "h-1.5 w-1.5" },
+    { top: "10%", left: "60%", delay: "0.5s", size: "h-1 w-1" },
+    { top: "55%", left: "78%", delay: "1.3s", size: "h-1.5 w-1.5" },
+    { top: "80%", left: "42%", delay: "2.1s", size: "h-1 w-1" },
+    { top: "38%", left: "94%", delay: "0.7s", size: "h-1 w-1" },
+    { top: "48%", left: "25%", delay: "1.6s", size: "h-1.5 w-1.5" },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-5 md:p-6">
+        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-emerald-500/20 blur-2xl" />
+        <div className="absolute -left-6 -bottom-6 h-28 w-28 rounded-full bg-teal-400/15 blur-xl" />
+        <div className="absolute right-1/4 top-1/3 h-16 w-16 rounded-full bg-emerald-400/10 blur-lg" />
+
+        {/* Animated sparkle particles */}
+        {sparkles.map((s, i) => (
+          <span
+            key={i}
+            className={`absolute ${s.size} rounded-full bg-white/50 pointer-events-none`}
+            style={{
+              top: s.top,
+              left: s.left,
+              animation: `sparkle-float 3s ease-in-out ${s.delay} infinite`,
+            }}
+          />
+        ))}
+
+        <div className="relative z-10 flex flex-col gap-2">
+          <div className="flex items-center gap-2 text-emerald-200">
+            <Settings className="h-4.5 w-4.5" />
+            <span className="text-xs font-medium tracking-wide uppercase">Configuration</span>
+          </div>
+          <h2 className="text-lg md:text-xl font-bold text-white flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" />
+            {businessName}
+          </h2>
+          <div className="flex items-center gap-3 text-emerald-100/80 text-sm">
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>
+                <span className="font-semibold text-white">{configuredCount}</span>
+                <span>/{totalSections}</span>
+              </span>
+              sections configured
+            </span>
+            <span className="text-emerald-300/40">•</span>
+            <span>
+              {configuredCount === totalSections
+                ? "All set! Your system is fully configured."
+                : `${totalSections - configuredCount} section${totalSections - configuredCount !== 1 ? "s" : ""} remaining to complete setup.`}
+            </span>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  )
+}
+
+// ── Completion Indicator Components ───────────────────────────
+
+function CompletionBadge({ configured, label }: { configured: boolean; label: string }) {
+  return configured ? (
+    <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/25 gap-1 text-[10px] font-medium">
+      <CheckCircle2 className="h-3 w-3" />
+      {label}
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="text-muted-foreground border-border/50 text-[10px] font-medium">
+      Not set
+    </Badge>
+  )
+}
+
+function AutoReplyStatusBadge({ enabled }: { enabled: boolean }) {
+  return enabled ? (
+    <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/25 gap-1 text-[10px] font-medium">
+      <ToggleLeft className="h-3 w-3" />
+      Enabled
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="text-muted-foreground border-border/50 text-[10px] font-medium">
+      Disabled
+    </Badge>
+  )
+}
+
+function NotificationCountBadge({ count, total }: { count: number; total: number }) {
+  return (
+    <Badge
+      className={`gap-1 text-[10px] font-medium ${
+        count > 0
+          ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
+          : "text-muted-foreground border-border/50"
+      }`}
+    >
+      {count > 0 && <CheckCircle2 className="h-3 w-3" />}
+      {count}/{total} active
+    </Badge>
   )
 }
 
@@ -348,6 +473,35 @@ export function SettingsView() {
     }
   }
 
+  // ── Section completion calculation ───────────────────────────
+  const configuredCount = useMemo(() => {
+    let count = 0
+    if (settings.businessName) count++
+    if (settings.facebookAppId) count++
+    if (settings.steadfastApiKey) count++
+    if (settings.enableAutoReply) count++
+    const notifCount =
+      (settings.enableEmailNotifications ? 1 : 0) +
+      (settings.enableOrderAlerts ? 1 : 0) +
+      (settings.enableLowStockAlerts ? 1 : 0)
+    if (notifCount > 0) count++
+    return count
+  }, [settings])
+
+  const totalSections = 5
+
+  const enabledNotifications = useMemo(() => {
+    let count = 0
+    if (settings.enableEmailNotifications) count++
+    if (settings.enableOrderAlerts) count++
+    if (settings.enableLowStockAlerts) count++
+    return count
+  }, [
+    settings.enableEmailNotifications,
+    settings.enableOrderAlerts,
+    settings.enableLowStockAlerts,
+  ])
+
   // ── Loading state ────────────────────────────────────────────
   if (loading) {
     return <SettingsSkeleton />
@@ -360,13 +514,20 @@ export function SettingsView() {
       animate="visible"
       className="space-y-6"
     >
+      {/* Settings Overview Banner */}
+      <SettingsOverviewBanner
+        settings={settings}
+        configuredCount={configuredCount}
+        totalSections={totalSections}
+      />
+
       {/* Header */}
       <motion.div
         variants={itemVariants}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
       >
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400">
+          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 icon-glow">
             <Settings className="h-5 w-5" />
           </div>
           <div>
@@ -397,11 +558,17 @@ export function SettingsView() {
 
       {/* Profile Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
           <SectionHeader
             icon={User}
             title="Profile Settings"
             description="Your business information and contact details"
+            completion={
+              <CompletionBadge
+                configured={!!settings.businessName}
+                label={settings.businessName ? "Configured" : "Not set"}
+              />
+            }
           />
           <Separator className="mx-6" />
           <CardContent className="grid gap-5 pt-5 pb-6">
@@ -456,11 +623,17 @@ export function SettingsView() {
 
       {/* Facebook API Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
           <SectionHeader
             icon={Facebook}
             title="Facebook API Settings"
             description="Configure your Facebook Graph API credentials"
+            completion={
+              <CompletionBadge
+                configured={!!settings.facebookAppId}
+                label={settings.facebookAppId ? "Configured" : "Not set"}
+              />
+            }
           />
           <Separator className="mx-6" />
           <CardContent className="grid gap-5 pt-5 pb-6">
@@ -535,11 +708,17 @@ export function SettingsView() {
 
       {/* Steadfast Courier Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
           <SectionHeader
             icon={Truck}
             title="Steadfast Courier Settings"
             description="Configure Steadfast courier API integration"
+            completion={
+              <CompletionBadge
+                configured={!!settings.steadfastApiKey}
+                label={settings.steadfastApiKey ? "Configured" : "Not set"}
+              />
+            }
           />
           <Separator className="mx-6" />
           <CardContent className="grid gap-5 pt-5 pb-6">
@@ -597,11 +776,14 @@ export function SettingsView() {
 
       {/* Auto-Reply Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
           <SectionHeader
             icon={MessageSquare}
             title="Auto-Reply Settings"
             description="Configure automatic message replies for your Facebook page"
+            completion={
+              <AutoReplyStatusBadge enabled={settings.enableAutoReply} />
+            }
           />
           <Separator className="mx-6" />
           <CardContent className="grid gap-5 pt-5 pb-6">
@@ -666,11 +848,14 @@ export function SettingsView() {
 
       {/* Notification Settings */}
       <motion.div variants={itemVariants}>
-        <Card className="hover:border-emerald-500/30 transition-colors duration-300">
+        <Card className="hover:border-emerald-500/30 transition-colors duration-300 glow-card">
           <SectionHeader
             icon={Bell}
             title="Notification Settings"
             description="Manage how and when you receive notifications"
+            completion={
+              <NotificationCountBadge count={enabledNotifications} total={3} />
+            }
           />
           <Separator className="mx-6" />
           <CardContent className="grid gap-4 pt-5 pb-6">
@@ -720,14 +905,14 @@ export function SettingsView() {
         </Card>
       </motion.div>
 
-      {/* Bottom Save Button (sticky) */}
+      {/* Bottom Save Button (sticky with glass-card effect) */}
       <motion.div variants={itemVariants} className="sticky bottom-4 z-10">
-        <div className="flex justify-end">
+        <div className="glass-card rounded-xl p-3 flex justify-end shadow-lg shadow-emerald-500/5">
           <Button
             onClick={handleSave}
             disabled={saving}
             size="lg"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/20 px-8"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/25 px-8 transition-shadow duration-300 hover:shadow-emerald-500/40"
           >
             {saving ? (
               <>

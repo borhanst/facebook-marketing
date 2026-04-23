@@ -34,6 +34,7 @@ import {
   SettingsView,
 } from "@/components/settings/settings-view"
 import { Header } from "@/components/header"
+import { CommandPalette } from "@/components/command-palette"
 
 function MainContent() {
   const { activeNav, setActiveNav } = useNavStore()
@@ -98,6 +99,7 @@ export default function Home() {
     >
       <div className="min-h-screen flex flex-col">
         <AppContent />
+        <CommandPalette />
         <Toaster position="top-right" richColors />
       </div>
     </ThemeProvider>

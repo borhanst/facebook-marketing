@@ -35,6 +35,8 @@ import {
   List,
   GripVertical,
   Download,
+  CheckCircle,
+  PackageCheck,
 } from "lucide-react"
 import {
   Card,
@@ -898,14 +900,68 @@ interface OrderDetailDialogProps {
 }
 
 function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps) {
-  if (!order) return null
+  const statusConfig = order ? orderStatusConfig(order.status) : null
+  const StatusIcon = statusConfig?.icon
+  const paymentConfig = order ? paymentStatusConfig(order.paymentStatus) : null
+  const isCancelled = order?.status === "cancelled"
 
-  const statusConfig = orderStatusConfig(order.status)
-  const StatusIcon = statusConfig.icon
-  const paymentConfig = paymentStatusConfig(order.paymentStatus)
+  // Timeline steps for the order journey
+  const timelineSteps = useMemo(() => {
+    if (!order) return []
+
+    const steps = [
+      {
+        key: "pending",
+        label: "Pending",
+        description: "Order placed, awaiting confirmation",
+        icon: Clock,
+      },
+      {
+        key: "confirmed",
+        label: "Confirmed",
+        description: "Order verified and confirmed",
+        icon: CheckCircle,
+      },
+      {
+        key: "processing",
+        label: "Processing",
+        description: "Order is being prepared",
+        icon: Package,
+      },
+      {
+        key: "shipped",
+        label: "Shipped",
+        description: "Order dispatched for delivery",
+        icon: Truck,
+      },
+      {
+        key: "delivered",
+        label: "Delivered",
+        description: "Order successfully delivered",
+        icon: PackageCheck,
+      },
+    ]
+
+    const statusOrder = ["pending", "confirmed", "processing", "shipped", "delivered"]
+    const currentIndex = isCancelled ? -1 : statusOrder.indexOf(order.status)
+
+    return steps.map((step, index) => ({
+      ...step,
+      state: isCancelled
+        ? index === 0
+          ? "cancelled-current"
+          : "cancelled-future"
+        : index < currentIndex
+          ? "completed"
+          : index === currentIndex
+            ? "current"
+            : "future",
+    }))
+  }, [order.status, isCancelled])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {!order ? null : (
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -997,6 +1053,112 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
             </div>
           </div>
 
+          <Separator />
+
+          {/* Order Timeline */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Order Timeline
+            </h4>
+            <div className="relative pl-5">
+              {/* Vertical connecting line */}
+              <div
+                className={`absolute left-[9px] top-2 bottom-2 w-px ${
+                  isCancelled
+                    ? "bg-rose-500/30"
+                    : "bg-gradient-to-b from-emerald-500/60 via-emerald-500/30 to-muted-foreground/15"
+                }`}
+              />
+
+              <div className="space-y-0">
+                {timelineSteps.map((step, index) => {
+                  const StepIcon = step.icon
+                  const isLast = index === timelineSteps.length - 1
+
+                  return (
+                    <motion.div
+                      key={step.key}
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{
+                        delay: index * 0.08,
+                        type: "spring",
+                        stiffness: 300,
+                        damping: 24,
+                      }}
+                      className="relative flex items-start gap-3 pb-4 last:pb-0"
+                    >
+                      {/* Timeline dot */}
+                      <div className="relative z-10 -ml-5 mt-0.5">
+                        {step.state === "completed" ? (
+                          <div className="flex items-center justify-center h-[18px] w-[18px] rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.3)]">
+                            <CheckCircle2 className="h-3 w-3 text-white" />
+                          </div>
+                        ) : step.state === "current" ? (
+                          <div className="relative flex items-center justify-center">
+                            <div className="absolute h-[18px] w-[18px] rounded-full bg-emerald-500/30 animate-ping" />
+                            <div className="relative flex items-center justify-center h-[18px] w-[18px] rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.4)]">
+                              <StepIcon className="h-3 w-3 text-white" />
+                            </div>
+                          </div>
+                        ) : step.state === "cancelled-current" ? (
+                          <div className="relative flex items-center justify-center">
+                            <div className="absolute h-[18px] w-[18px] rounded-full bg-rose-500/30 animate-ping" />
+                            <div className="relative flex items-center justify-center h-[18px] w-[18px] rounded-full bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.4)]">
+                              <XCircle className="h-3 w-3 text-white" />
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-center h-[18px] w-[18px] rounded-full border-2 border-muted-foreground/25 bg-background">
+                            <StepIcon className={`h-3 w-3 ${step.state === "cancelled-future" ? "text-rose-400/40" : "text-muted-foreground/40"}`} />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Step content */}
+                      <div className="flex-1 min-w-0 pt-[-1px]">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-sm font-semibold ${
+                              step.state === "completed"
+                                ? "text-emerald-400"
+                                : step.state === "current"
+                                  ? "text-emerald-400"
+                                  : step.state === "cancelled-current"
+                                    ? "text-rose-400"
+                                    : "text-muted-foreground/50"
+                            }`}
+                          >
+                            {step.label}
+                          </span>
+                          {step.state === "current" && (
+                            <span className="text-[10px] font-medium text-emerald-400/70 bg-emerald-500/10 px-1.5 py-0.5 rounded-full">
+                              Current
+                            </span>
+                          )}
+                          {step.state === "cancelled-current" && (
+                            <span className="text-[10px] font-medium text-rose-400/70 bg-rose-500/10 px-1.5 py-0.5 rounded-full">
+                              Cancelled
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`text-xs mt-0.5 ${
+                            step.state === "completed" || step.state === "current"
+                              ? "text-muted-foreground"
+                              : "text-muted-foreground/40"
+                          }`}
+                        >
+                          {step.description}
+                        </p>
+                      </div>
+                    </motion.div>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
           {order.note && (
             <>
               <Separator />
@@ -1034,6 +1196,7 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
           </Button>
         </DialogFooter>
       </DialogContent>
+      )}
     </Dialog>
   )
 }
