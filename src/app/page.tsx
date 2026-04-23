@@ -5,9 +5,10 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { useNavStore, type NavItem } from "@/stores/use-nav-store"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { ThemeProvider } from "next-themes"
+import { SessionProvider, useSession } from "next-auth/react"
 import { useEffect, useState, useCallback, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { ArrowUp } from "lucide-react"
+import { ArrowUp, Loader2 } from "lucide-react"
 import { Footer } from "@/components/footer"
 import {
   DashboardView,
@@ -39,6 +40,7 @@ import {
 import { Header } from "@/components/header"
 import { CommandPalette } from "@/components/command-palette"
 import { MobileBottomNav } from "@/components/mobile-bottom-nav"
+import { LoginPage } from "@/components/auth/login-page"
 
 const pageVariants = {
   initial: { opacity: 0, y: 8 },
@@ -95,7 +97,6 @@ function MainContent() {
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Only fire when not focused on input/textarea
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
       if (tag === "input" || tag === "textarea" || tag === "select") return
       if ((e.target as HTMLElement)?.isContentEditable) return
@@ -139,7 +140,6 @@ function BackToTopButton() {
   const mainRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    // Find the main scrollable container
     mainRef.current = document.querySelector("main.overflow-auto")
     if (!mainRef.current) return
 
@@ -180,7 +180,32 @@ function BackToTopButton() {
   )
 }
 
-function AppContent() {
+function AuthLoadingScreen() {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="flex flex-col items-center gap-4"
+      >
+        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+          >
+            <Loader2 className="w-8 h-8 text-white" />
+          </motion.div>
+        </div>
+        <div className="text-center">
+          <p className="text-sm font-medium text-foreground">Loading SocialSell...</p>
+          <p className="text-xs text-muted-foreground mt-1">Please wait a moment</p>
+        </div>
+      </motion.div>
+    </div>
+  )
+}
+
+function AuthenticatedApp() {
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -194,11 +219,40 @@ function AppContent() {
   )
 }
 
-export default function Home() {
+/** Renders the correct view based on session, and controls shell chrome */
+function SessionAwareApp() {
+  const { data: session, status } = useSession()
+
   useEffect(() => {
     document.documentElement.classList.add("dark")
   }, [])
 
+  if (status === "loading") {
+    return <AuthLoadingScreen />
+  }
+
+  if (!session) {
+    return (
+      <>
+        <LoginPage />
+        <Toaster position="top-right" richColors />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <AuthenticatedApp />
+      <Footer />
+      <MobileBottomNav />
+      <BackToTopButton />
+      <CommandPalette />
+      <Toaster position="top-right" richColors />
+    </>
+  )
+}
+
+export default function Home() {
   return (
     <ThemeProvider
       attribute="class"
@@ -206,14 +260,11 @@ export default function Home() {
       enableSystem
       disableTransitionOnChange
     >
-      <div className="min-h-screen flex flex-col">
-        <AppContent />
-        <Footer />
-        <MobileBottomNav />
-        <BackToTopButton />
-        <CommandPalette />
-        <Toaster position="top-right" richColors />
-      </div>
+      <SessionProvider>
+        <div className="min-h-screen flex flex-col">
+          <SessionAwareApp />
+        </div>
+      </SessionProvider>
     </ThemeProvider>
   )
 }

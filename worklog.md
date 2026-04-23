@@ -1318,3 +1318,133 @@ Stage Summary:
 - 5 new features across 5 files
 - Lint passes cleanly (0 errors)
 - All existing functionality preserved
+
+---
+Task ID: 14
+Agent: Main Agent
+Task: Add Login System with Email (Credentials) and Facebook Authentication
+
+Work Log:
+
+### Part 1: Database Schema Updates
+- Updated Prisma User model with new auth fields:
+  - `password` (String?) - hashed password for credentials login
+  - `image` (String?) - avatar URL from Facebook or upload
+  - `provider` (String, default "credentials") - auth provider ("credentials" or "facebook")
+  - `providerId` (String?) - Facebook provider account ID
+  - `isActive` (Boolean, default true) - account active status
+- Pushed schema to SQLite database, regenerated Prisma client
+
+### Part 2: NextAuth Configuration
+- Created `/src/lib/auth.ts` with NextAuth options:
+  - **CredentialsProvider**: Email/password login with bcrypt password verification
+  - **FacebookProvider**: OAuth integration (configure via FACEBOOK_CLIENT_ID/SECRET env vars)
+  - JWT session strategy (30-day expiry)
+  - Custom callbacks: signIn (auto-create/upsert Facebook users), jwt (store user data), session (expose user data)
+- Created `/src/app/api/auth/[...nextauth]/route.ts` - NextAuth API handler
+- Created `/src/app/api/auth/register/route.ts` - User registration endpoint:
+  - Email validation, password length check (min 6 chars)
+  - Duplicate email detection (409 conflict)
+  - bcrypt password hashing (12 salt rounds)
+  - Auto-creates user in database
+
+### Part 3: Login Page UI
+- Created `/src/components/auth/login-page.tsx` - Full-featured login/register page:
+  - **Split layout**: Left side with branding/features, right side with auth form (responsive)
+  - **Facebook OAuth button**: Blue #1877F2 branded button with Facebook icon
+  - **Email/Password form**: Login and Register modes with animated transitions
+  - **Visual polish**: Glass-card effects, gradient border animation, sparkle particles, animated background orbs
+  - **Form UX**: Password visibility toggle, confirm password with match indicator, inline validation errors
+  - **Auto-login after registration**: Registers user then automatically signs in
+  - **Demo credentials hint**: Shows demo@socialsell.com / demo123 for testing
+  - **Social proof section**: Trust badges, star ratings, avatar stack
+  - **Terms of Service** and **Privacy Policy** links
+  - **Forgot password** link (placeholder)
+- Created `/src/types/next-auth.d.ts` - Type augmentation for NextAuth session
+
+### Part 4: App Integration
+- Updated `page.tsx`:
+  - Wrapped app in `SessionProvider`
+  - Created `SessionAwareApp` component that checks auth status
+  - Shows `LoginPage` when not authenticated, `AuthenticatedApp` when authenticated
+  - Shows `AuthLoadingScreen` with branded spinner during session check
+  - Conditionally renders Footer, MobileBottomNav, BackToTopButton, CommandPalette only when authenticated
+- Updated `header.tsx`:
+  - Added user avatar dropdown menu in header (after notification bell)
+  - Uses `useSession` to get current user data
+  - Shows avatar with gradient fallback (initials), name, email
+  - Dropdown includes: Settings (navigates to settings page), Sign Out (calls signOut)
+  - Glass-card styling on dropdown menu
+- Updated `.env` with NEXTAUTH_SECRET, NEXTAUTH_URL, FACEBOOK_CLIENT_ID, FACEBOOK_CLIENT_SECRET
+
+### Part 5: Demo User
+- Created demo user: demo@socialsell.com / demo123
+- Verified login via API (curl test returns 302 redirect on success)
+
+### Files Modified/Created:
+- `prisma/schema.prisma` - Added auth fields to User model
+- `src/lib/auth.ts` - NextAuth configuration (NEW)
+- `src/app/api/auth/[...nextauth]/route.ts` - Auth API route (NEW)
+- `src/app/api/auth/register/route.ts` - Registration API (NEW)
+- `src/types/next-auth.d.ts` - Type declarations (NEW)
+- `src/components/auth/login-page.tsx` - Login page component (NEW)
+- `src/app/page.tsx` - Auth guard, SessionProvider integration
+- `src/components/header.tsx` - User avatar dropdown menu
+- `.env` - Auth environment variables
+- `package.json` - Added bcryptjs dependency
+
+### Verification:
+- ✅ Lint passes cleanly (0 errors)
+- ✅ Dev server compiles successfully (no runtime errors)
+- ✅ `/api/auth/session` returns 200
+- ✅ `/api/auth/csrf` returns 200
+- ✅ `/api/auth/providers` returns 200
+- ✅ Login API works (curl test: 302 redirect on success)
+- ✅ Registration API works (email validation, duplicate check, password hashing)
+- ✅ Login page renders with branding, features, Facebook button, email form
+- ✅ All existing 9 pages preserved and accessible after login
+
+Stage Summary:
+- Complete login system with Email/Password and Facebook authentication
+- Beautiful split-layout login page with emerald theme, animations, glass-card effects
+- User avatar dropdown menu in header with sign out functionality
+- Auth guard protects all app content - login required
+- Demo user pre-configured for testing (demo@socialsell.com / demo123)
+- Facebook OAuth ready for configuration (needs FACEBOOK_CLIENT_ID and FACEBOOK_CLIENT_SECRET)
+
+---
+
+## Handover Document — Current Project Status
+
+### 1. Current Project Status Assessment
+SocialSell is a **mature, feature-rich Facebook automation system** with 11 rounds of development completed. The application has:
+- **10 database models** (User, FbPage, Product, GeneratedPost, MarketingPlan, FbComment, Order, CourierOrder, Revenue, AppSettings)
+- **9 functional pages** (Dashboard, Facebook Pages, Products, Posts, Marketing, Comments, Orders, Revenue, Settings)
+- **8+ API routes** with full CRUD operations
+- **40+ features** including AI post generation, marketing plans, order pipeline kanban, revenue analytics, CSV export, command palette, etc.
+- **Authentication system** with Email/Password and Facebook OAuth
+- **Premium UI/UX** with emerald theme, glass-morphism, animated gradients, glow effects, framer-motion animations
+- **Lint: 0 errors** — stable and production-ready
+
+### 2. Completed Modifications / Verification Results
+- Login system fully implemented with NextAuth.js v4 (JWT strategy, 30-day sessions)
+- User model extended with password, image, provider, providerId, isActive fields
+- Split-layout login page with Facebook OAuth + Email/Password
+- User avatar dropdown in header with sign out
+- Auth guard protects all app content
+- Demo user created for testing
+
+### 3. Unresolved Issues and Next-Phase Recommendations
+- **Facebook OAuth**: Not yet functional — requires Facebook App credentials (FACEBOOK_CLIENT_ID, FACEBOOK_CLIENT_SECRET in .env)
+- **Password Reset**: "Forgot password?" link exists but feature not implemented (shows toast placeholder)
+- **Email Verification**: No email verification flow on registration
+- **Rate Limiting**: No rate limiting on login/register API endpoints
+- **User Profile Management**: No profile editing UI in settings (avatar upload, name change)
+- **Session Expiry Handling**: No "session expired" notification for users
+- **Multi-factor Auth**: Not implemented
+- **Priority recommendations for next phase**:
+  1. Implement forgot/reset password flow
+  2. Add user profile management in Settings page
+  3. Implement email verification on registration
+  4. Add rate limiting on auth endpoints
+  5. Instagram/WhatsApp automation integration

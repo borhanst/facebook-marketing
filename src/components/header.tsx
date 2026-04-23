@@ -7,7 +7,8 @@ import { useNavStore } from "@/stores/use-nav-store"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
-import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink, Check, CheckCheck, Sun, Moon, Home } from "lucide-react"
+import { useSession, signOut } from "next-auth/react"
+import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink, Check, CheckCheck, Sun, Moon, Home, LogOut, Settings, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -15,6 +16,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
 const navLabels: Record<string, string> = {
@@ -71,6 +74,7 @@ function formatTimestamp(timeStr: string): string {
 export function Header() {
   const { activeNav } = useNavStore()
   const { theme, setTheme } = useTheme()
+  const { data: session } = useSession()
   const [notifications, setNotifications] = useState<Notification[]>(initialNotifications)
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
@@ -277,6 +281,64 @@ export function Header() {
             </div>
           </PopoverContent>
         </Popover>
+
+        {/* User Avatar Menu */}
+        {session?.user && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="relative h-9 w-9 rounded-full p-0 hover:bg-muted/50 transition-colors ml-1"
+              >
+                <Avatar className="h-8 w-8 border-2 border-emerald-500/30 hover:border-emerald-500/60 transition-colors">
+                  <AvatarImage src={session.user.image || ""} alt={session.user.name || ""} />
+                  <AvatarFallback className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white text-xs font-bold">
+                    {session.user.name
+                      ? session.user.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")
+                          .toUpperCase()
+                          .slice(0, 2)
+                      : session.user.email?.[0]?.toUpperCase() || "U"}
+                  </AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              className="w-56 glass-card border border-border/50"
+              align="end"
+              forceMount
+            >
+              <div className="flex flex-col space-y-1 p-2">
+                <p className="text-sm font-medium leading-none">
+                  {session.user.name || "User"}
+                </p>
+                <p className="text-xs text-muted-foreground leading-none">
+                  {session.user.email}
+                </p>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="cursor-pointer"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent("navigate", { detail: "settings" }))
+                }
+              >
+                <Settings className="mr-2 h-4 w-4" />
+                Settings
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="cursor-pointer text-rose-500 focus:text-rose-500 focus:bg-rose-500/10"
+                onClick={() => signOut({ callbackUrl: "/" })}
+              >
+                <LogOut className="mr-2 h-4 w-4" />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </header>
   )
