@@ -28,6 +28,7 @@ import {
   Tags,
   BarChart3,
   CheckSquare,
+  Download,
 } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -656,6 +657,29 @@ interface FilterBarProps {
   filteredCount: number
 }
 
+function downloadCSV(headers: string[], rows: string[][], filename: string) {
+  const csvContent = [
+    headers.join(","),
+    ...rows.map((row) =>
+      row.map((cell) => {
+        const escaped = String(cell).replace(/"/g, '""')
+        return escaped.includes(',') || escaped.includes('"') || escaped.includes('\n')
+          ? `"${escaped}"`
+          : escaped
+      }).join(",")
+    ),
+  ].join("\n")
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.setAttribute("href", url)
+  link.setAttribute("download", filename)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
 function FilterBar({
   searchQuery,
   setSearchQuery,
@@ -667,7 +691,7 @@ function FilterBar({
 }: FilterBarProps) {
   return (
     <motion.div variants={itemVariants}>
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="filter-bar flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -1840,6 +1864,27 @@ export function ProductsView() {
               <LayoutGrid className="h-3.5 w-3.5" />
             </Button>
           </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const headers = ["Name", "Category", "Price", "Stock", "Status", "SKU", "Created Date"]
+              const rows = filteredProducts.map((p) => [
+                p.name,
+                p.category || "",
+                formatPrice(p.price, p.currency),
+                String(p.stockQuantity),
+                p.status === "active" ? "Active" : "Inactive",
+                `SKU-${p.id.slice(0, 8).toUpperCase()}`,
+                formatDate(p.createdAt),
+              ])
+              downloadCSV(headers, rows, "products-export.csv")
+              toast.success(`Exported ${filteredProducts.length} products to CSV`)
+            }}
+            className="shrink-0"
+          >
+            <Download className="h-4 w-4" />
+            <span className="hidden sm:inline">Export CSV</span>
+          </Button>
           <Button
             onClick={handleOpenAdd}
             className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none btn-cta-shine"

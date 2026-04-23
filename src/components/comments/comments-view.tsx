@@ -361,11 +361,11 @@ function SentimentSummary({ positiveCount, neutralCount, negativeCount, total }:
 // ── Quick Reply Templates ──────────────────────────────────
 
 const QUICK_REPLY_TEMPLATES_EXPANDED = [
-  { icon: "🛒", label: "Order Info Request", text: "Thank you for your interest! Please DM us your phone number to place an order." },
-  { icon: "📦", label: "Price & Stock", text: "This product is available! Price: ৳[price]. Delivery via Steadfast courier nationwide." },
-  { icon: "⏰", label: "Delayed Response", text: "Thanks for reaching out! Our team will get back to you shortly." },
-  { icon: "✅", label: "In Stock", text: "Yes, we have this in stock! Would you like to order now?" },
-  { icon: "❌", label: "Out of Stock", text: "Sorry, this item is currently out of stock. We'll notify you when it's back." },
+  { icon: "👋", label: "Thank you & DM", text: "Thank you for your interest! Please DM us for order details." },
+  { icon: "📦", label: "In Stock", text: "This product is currently in stock. How many would you like?" },
+  { icon: "🚚", label: "Delivery Info", text: "Delivery takes 2-3 days within Bangladesh." },
+  { icon: "💳", label: "Payment Options", text: "We offer cash on delivery and bKash payment." },
+  { icon: "📞", label: "Phone Request", text: "Please share your phone number for order confirmation." },
 ]
 
 // ── Quick Replies Bar ──────────────────────────────────────
@@ -1122,7 +1122,7 @@ export function CommentsView() {
               <MessageSquare className="h-5 w-5 text-sky-400" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight">Comments</h1>
+              <h1 className="text-lg font-bold tracking-tight text-balance">Comments</h1>
               <p className="text-xs text-muted-foreground">
                 Manage and auto-reply to Facebook comments
               </p>
@@ -1243,6 +1243,17 @@ export function CommentsView() {
             </button>
           )}
         </motion.div>
+      )}
+
+      {/* Quick Reply Templates Bar */}
+      {!loading && comments.length > 0 && (
+        <QuickRepliesBar
+          comments={filtered}
+          onInsertTemplate={(comment, text) => {
+            setQuickReplyText(text)
+            setAutoReplyComment(comment)
+          }}
+        />
       )}
 
       {/* Comments list */}

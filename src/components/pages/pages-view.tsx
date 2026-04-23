@@ -770,7 +770,7 @@ export function PagesView() {
             <div className="flex items-center gap-2.5">
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold tracking-tight">Facebook Pages</h1>
+                  <h1 className="text-xl font-bold tracking-tight text-balance">Facebook Pages</h1>
                   {!loading && pages.length > 0 && (
                     <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 gap-1 text-[10px] font-medium">
                       <Users className="h-3 w-3" />

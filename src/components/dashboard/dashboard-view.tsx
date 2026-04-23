@@ -416,7 +416,14 @@ interface WelcomeBannerProps {
 }
 
 function WelcomeBanner({ stats }: WelcomeBannerProps) {
-  const hour = new Date().getHours()
+  const [currentTime, setCurrentTime] = useState(new Date())
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const hour = currentTime.getHours()
   const greeting =
     hour >= 5 && hour < 12
       ? "Good morning"
@@ -435,12 +442,25 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
           ? "Time to review today's progress"
           : "Here's your daily summary"
 
-  const todayDate = new Date().toLocaleDateString("en-US", {
+  const todayDate = currentTime.toLocaleDateString("en-US", {
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",
   })
+
+  const timeStr = currentTime.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  })
+
+  const [timeHours, timeSep1, timeMinutes, timeSep2, timeSeconds, timeAmPm] = (() => {
+    const parts = timeStr.match(/^(\d{1,2})(:\d{2})(:\d{2})\s*(AM|PM)$/i)
+    if (!parts) return [timeStr, "", "", "", "", ""]
+    return [parts[1], parts[2], parts[3].slice(1), parts[4], parts[4].slice(1), parts[5]]
+  })()
 
   // Sparkle positions for the animated particles
   const sparkles = [
@@ -489,8 +509,22 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
           <p className="text-emerald-200/90 text-sm font-medium">
             {subText}
           </p>
-          <p className="text-emerald-300/60 text-xs mt-0.5">
-            {todayDate}
+          <p className="text-emerald-300/60 text-xs mt-0.5 flex items-center gap-2">
+            <span>{todayDate}</span>
+            <span className="inline-flex items-center gap-0 bg-white/10 rounded-md px-1.5 py-0.5 font-mono text-[11px] text-emerald-200/80 tabular-nums">
+              <span>{timeHours}</span>
+              <motion.span
+                animate={{ opacity: [1, 0.3, 1] }}
+                transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
+              >{timeSep1}</motion.span>
+              <span>{timeMinutes}</span>
+              <motion.span
+                animate={{ opacity: [1, 0.3, 1] }}
+                transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
+              >{timeSep2}</motion.span>
+              <span>{timeSeconds}</span>
+              <span className="text-emerald-300/60 text-[10px] ml-0.5">{timeAmPm}</span>
+            </span>
           </p>
           <p className="text-emerald-100/80 text-sm md:text-base max-w-lg mt-1">
             You have{" "}

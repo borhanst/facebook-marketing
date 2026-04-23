@@ -731,6 +731,33 @@ function OrderFilterBar({
           Showing {filteredCount} of {totalOrders} orders
         </p>
       ) : null}
+      {/* Status Badge Click Filters */}
+      <div className="flex flex-wrap gap-1.5 mt-2">
+        {ORDER_STATUSES.map((s) => {
+          const isActive = statusFilter === s.value
+          const cfg = orderStatusConfig(s.value)
+          const StatusIcon = cfg.icon
+          const count = totalOrders > 0 ? null : null
+          return (
+            <motion.button
+              key={s.value}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setStatusFilter(isActive ? "all" : s.value)}
+              className={`
+                inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium border transition-all duration-200 cursor-pointer
+                ${isActive
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-500/30"
+                  : `${cfg.className} hover:opacity-80`
+                }
+              `}
+            >
+              <StatusIcon className="h-3 w-3" />
+              {s.label}
+            </motion.button>
+          )
+        })}
+      </div>
     </motion.div>
   )
 }
@@ -2803,7 +2830,7 @@ export function OrdersView() {
             <ShoppingCart className="h-5 w-5" />
           </div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Orders</h1>
+            <h1 className="text-xl font-bold tracking-tight text-balance">Orders</h1>
             <Badge
               variant="secondary"
               className="text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/20"

@@ -24,6 +24,7 @@ import {
   GitCompareArrows,
   ArrowUp,
   ArrowDown,
+  Keyboard,
 } from "lucide-react"
 import {
   Card,
@@ -1460,6 +1461,23 @@ export function RevenueView() {
     }
   }, [compareMode, filteredRevenues, comparisonData])
 
+  // ── Keyboard shortcut: Press N to open Add Revenue dialog ──
+  const [shortcutTriggered, setShortcutTriggered] = useState(false)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "n" || e.key === "N") {
+        const tag = (e.target as HTMLElement)?.tagName
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement)?.isContentEditable) return
+        e.preventDefault()
+        setShortcutTriggered(true)
+        setTimeout(() => setShortcutTriggered(false), 600)
+        handleOpenAdd()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
+
   // ── Loading state ────────────────────────────────────────────
   if (loading) {
     return (
@@ -1504,7 +1522,7 @@ export function RevenueView() {
             <DollarSign className="h-5 w-5" />
           </div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight">Revenue</h1>
+            <h1 className="text-xl font-bold tracking-tight text-balance">Revenue</h1>
             <Badge
               variant="secondary"
               className="text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
@@ -1539,13 +1557,27 @@ export function RevenueView() {
             <Download className="h-4 w-4" />
             <span className="hidden sm:inline">Export CSV</span>
           </Button>
-          <Button
-            onClick={handleOpenAdd}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none btn-cta-shine"
+          <motion.div
+            animate={shortcutTriggered ? { scale: [1, 1.08, 1] } : {}}
+            transition={{ duration: 0.4 }}
+            className="flex gap-2"
           >
-            <Plus className="h-4 w-4" />
-            Add Revenue
-          </Button>
+            <Button
+              onClick={handleOpenAdd}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none btn-cta-shine"
+            >
+              <Plus className="h-4 w-4" />
+              Add Revenue
+            </Button>
+          </motion.div>
+          <Badge
+            variant="outline"
+            className="hidden md:flex items-center gap-1.5 text-[10px] font-medium bg-muted/50 text-muted-foreground border-border/50 px-2 py-0.5 shrink-0"
+          >
+            <Keyboard className="h-3 w-3" />
+            <kbd className="font-mono bg-muted/70 rounded px-1 py-0.5 text-[9px]">N</kbd>
+            <span>to add</span>
+          </Badge>
         </div>
       </motion.div>
 

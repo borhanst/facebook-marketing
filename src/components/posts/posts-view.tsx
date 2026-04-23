@@ -1338,7 +1338,7 @@ export function PostsView() {
               <Sparkles className="h-4.5 w-4.5 text-amber-400" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">
+              <h1 className="text-xl font-bold tracking-tight text-balance">
                 AI Post Generator
               </h1>
               <p className="text-sm text-muted-foreground mt-0.5">
