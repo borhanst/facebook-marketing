@@ -17,6 +17,8 @@ import {
   CalendarDays,
   ArrowUpRight,
   Download,
+  BarChart3,
+  Receipt,
 } from "lucide-react"
 import {
   Card,
@@ -321,6 +323,78 @@ function RevenueChart({ revenues }: RevenueChartProps) {
   )
 }
 
+// ── Revenue Summary Cards ──────────────────────────────────────
+
+interface RevenueSummaryCardsProps {
+  revenues: Revenue[]
+}
+
+function RevenueSummaryCards({ revenues }: RevenueSummaryCardsProps) {
+  const stats = useMemo(() => {
+    const totalRevenue = revenues.reduce((sum, r) => sum + r.amount, 0)
+    const thisMonthRevenue = revenues
+      .filter((r) => isThisMonth(r.createdAt))
+      .reduce((sum, r) => sum + r.amount, 0)
+    const numTransactions = revenues.length
+    const avgTransactionValue = numTransactions > 0 ? totalRevenue / numTransactions : 0
+    return { totalRevenue, thisMonthRevenue, numTransactions, avgTransactionValue }
+  }, [revenues])
+
+  const cards = [
+    {
+      title: "Total Revenue",
+      value: formatBDT(stats.totalRevenue),
+      icon: DollarSign,
+      iconBgClass: "bg-emerald-500/10 text-emerald-400",
+    },
+    {
+      title: "This Month",
+      value: formatBDT(stats.thisMonthRevenue),
+      icon: CalendarDays,
+      iconBgClass: "bg-sky-500/10 text-sky-400",
+    },
+    {
+      title: "Avg. Transaction",
+      value: formatBDT(stats.avgTransactionValue),
+      icon: BarChart3,
+      iconBgClass: "bg-violet-500/10 text-violet-400",
+    },
+    {
+      title: "Transactions",
+      value: String(stats.numTransactions),
+      icon: Receipt,
+      iconBgClass: "bg-amber-500/10 text-amber-400",
+    },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((card) => {
+          const Icon = card.icon
+          return (
+            <Card key={card.title} className="group gap-4 glow-card stat-shimmer py-4">
+              <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {card.title}
+                </CardDescription>
+                <div
+                  className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-all duration-300 group-hover:scale-110 icon-glow ${card.iconBgClass}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <span className="text-2xl font-bold tracking-tight">{card.value}</span>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+    </motion.div>
+  )
+}
+
 // ── Skeleton loaders ──────────────────────────────────────────
 
 function StatsRowSkeleton() {
@@ -413,7 +487,7 @@ function StatsRow({ revenues }: StatsRowProps) {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.title} className="group gap-4 glow-card py-4">
+            <Card key={card.title} className="group gap-4 glow-card stat-shimmer py-4">
               <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
@@ -527,7 +601,7 @@ function EmptyState({ onAdd }: EmptyStateProps) {
     >
       <Card className="py-12 px-6">
         <CardContent className="flex flex-col items-center gap-4 text-center">
-          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 empty-float">
             <DollarSign className="h-8 w-8 text-emerald-400" />
           </div>
           <div>
@@ -826,7 +900,7 @@ function RevenueTable({ revenues, onEdit, onDelete }: RevenueTableProps) {
                         initial="hidden"
                         animate="visible"
                         exit="exit"
-                        className="border-b border-border/30 hover:bg-muted/30 transition-colors"
+                        className="border-b border-border/30 table-row-hover"
                       >
                         <TableCell>
                           <span className="text-xs text-muted-foreground">
@@ -1131,7 +1205,7 @@ export function RevenueView() {
           </Button>
           <Button
             onClick={handleOpenAdd}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none btn-cta-shine"
           >
             <Plus className="h-4 w-4" />
             Add Revenue
@@ -1144,6 +1218,9 @@ export function RevenueView() {
 
       {!hasNoRevenues && (
         <>
+          {/* Revenue Summary Cards */}
+          <RevenueSummaryCards revenues={revenues} />
+
           {/* Stats Row */}
           <StatsRow revenues={revenues} />
 

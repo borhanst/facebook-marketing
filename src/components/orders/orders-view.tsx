@@ -37,6 +37,7 @@ import {
   Download,
   CheckCircle,
   PackageCheck,
+  Printer,
 } from "lucide-react"
 import {
   Card,
@@ -75,6 +76,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -479,7 +481,7 @@ function StatsRow({ orders }: StatsRowProps) {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.title} className="group gap-4 hover:border-emerald-500/30 transition-colors duration-300 py-4">
+            <Card key={card.title} className="group gap-4 stat-shimmer hover:border-emerald-500/30 transition-colors duration-300 py-4">
               <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
                 <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   {card.title}
@@ -598,7 +600,7 @@ function EmptyState({ onAdd }: EmptyStateProps) {
     >
       <Card className="py-12 px-6">
         <CardContent className="flex flex-col items-center gap-4 text-center">
-          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 empty-float">
             <ShoppingCart className="h-8 w-8 text-emerald-400" />
           </div>
           <div>
@@ -899,6 +901,83 @@ interface OrderDetailDialogProps {
   order: Order | null
 }
 
+function handlePrintInvoice(order: Order) {
+    const unitPrice = order.quantity > 0 ? order.totalPrice / order.quantity : order.totalPrice
+    const printWindow = window.open("", "_blank", "width=800,height=900")
+    if (!printWindow) {
+      toast.error("Please allow popups to print invoices")
+      return
+    }
+    printWindow.document.write(`
+<!DOCTYPE html>
+<html><head><title>Invoice - Order ${order.id.slice(0, 8)}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #1a1a1a; padding: 40px; max-width: 700px; margin: 0 auto; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; padding-bottom: 24px; border-bottom: 3px solid #10b981; }
+  .brand h1 { font-size: 24px; font-weight: 700; color: #10b981; }
+  .brand p { font-size: 12px; color: #888; margin-top: 4px; }
+  .invoice-meta { text-align: right; }
+  .invoice-meta h2 { font-size: 20px; font-weight: 600; }
+  .invoice-meta p { font-size: 12px; color: #888; margin-top: 2px; }
+  .section { margin-bottom: 28px; }
+  .section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 12px; }
+  .info-grid { display: grid; gap: 8px; }
+  .info-row { display: flex; justify-content: space-between; font-size: 14px; }
+  .info-row .label { color: #888; }
+  .info-row .value { font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
+  th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #888; background: #f7f7f7; border-bottom: 2px solid #eee; }
+  td { padding: 10px 12px; font-size: 14px; border-bottom: 1px solid #eee; }
+  .text-right { text-align: right; }
+  .total-row td { font-size: 16px; font-weight: 700; border-bottom: none; border-top: 2px solid #eee; color: #10b981; }
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #eee; text-align: center; font-size: 12px; color: #aaa; }
+  .status-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  @media print { body { padding: 20px; } }
+</style></head><body>
+<div class="header">
+  <div class="brand">
+    <h1>SocialSell</h1>
+    <p>Facebook Automation Sales System</p>
+  </div>
+  <div class="invoice-meta">
+    <h2>INVOICE</h2>
+    <p>Order #${order.id.slice(0, 8)}</p>
+    <p>${formatDateTime(order.createdAt)}</p>
+  </div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;">
+  <div class="section">
+    <div class="section-title">Customer Details</div>
+    <div class="info-grid">
+      <div class="info-row"><span class="label">Name</span><span class="value">${order.customerName}</span></div>
+      <div class="info-row"><span class="label">Phone</span><span class="value">${order.customerPhone}</span></div>
+      <div class="info-row"><span class="label">Address</span><span class="value">${order.customerAddress}</span></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-title">Order Summary</div>
+    <div class="info-grid">
+      <div class="info-row"><span class="label">Status</span><span class="value">${orderStatusConfig(order.status).label}</span></div>
+      <div class="info-row"><span class="label">Payment</span><span class="value">${paymentMethodLabel(order.paymentMethod)}</span></div>
+      <div class="info-row"><span class="label">Payment Status</span><span class="value">${paymentStatusConfig(order.paymentStatus).label}</span></div>
+    </div>
+  </div>
+</div>
+<table>
+  <thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Unit Price</th><th class="text-right">Total</th></tr></thead>
+  <tbody>
+    <tr><td>${order.product?.name || "N/A"}</td><td class="text-right">${order.quantity}</td><td class="text-right">${formatCurrency(unitPrice, order.currency)}</td><td class="text-right">${formatCurrency(order.totalPrice, order.currency)}</td></tr>
+    <tr class="total-row"><td colspan="3">Total</td><td class="text-right">${formatCurrency(order.totalPrice, order.currency)}</td></tr>
+  </tbody>
+</table>
+${order.note ? `<div class="section"><div class="section-title">Notes</div><p style="font-size:14px;color:#555;">${order.note}</p></div>` : ""}
+<div class="footer">Thank you for your business! — SocialSell</div>
+</body></html>`)
+    printWindow.document.close()
+    setTimeout(() => { printWindow.print() }, 300)
+  }
+
 function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps) {
   const statusConfig = order ? orderStatusConfig(order.status) : null
   const StatusIcon = statusConfig?.icon
@@ -957,7 +1036,7 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
             ? "current"
             : "future",
     }))
-  }, [order.status, isCancelled])
+  }, [order, isCancelled])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1186,7 +1265,15 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            onClick={() => handlePrintInvoice(order)}
+            className="dark:bg-input/30 dark:border-input dark:hover:bg-input/50"
+          >
+            <Printer className="h-4 w-4" />
+            Print Invoice
+          </Button>
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -1783,6 +1870,68 @@ interface OrdersTableProps {
   onUpdateStatus: (order: Order) => void
   onCreateCourier: (order: Order) => void
   onConfirmPayment: (order: Order) => void
+  selectedIds: Set<string>
+  onToggleSelect: (id: string) => void
+  onToggleSelectAll: () => void
+}
+
+// ── Floating Bulk Action Bar ────────────────────────────────
+
+interface BulkActionBarProps {
+  selectedCount: number
+  onClearSelection: () => void
+  onBulkStatusUpdate: (status: string) => void
+  updating: boolean
+}
+
+function BulkActionBar({ selectedCount, onClearSelection, onBulkStatusUpdate, updating }: BulkActionBarProps) {
+  return (
+    <AnimatePresence>
+      {selectedCount > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.95 }}
+          transition={{ type: "spring", stiffness: 400, damping: 30 }}
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border border-border/60 bg-background/95 backdrop-blur-xl shadow-2xl shadow-black/30"
+        >
+          <div className="flex items-center gap-2 pr-3 border-r border-border/40">
+            <div className="flex items-center justify-center h-7 w-7 rounded-full bg-emerald-500/15">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+            </div>
+            <span className="text-sm font-semibold text-foreground">
+              {selectedCount} selected
+            </span>
+          </div>
+          <Select onValueChange={onBulkStatusUpdate} disabled={updating}>
+            <SelectTrigger className="w-[180px] h-9 bg-muted/50 text-sm">
+              <SelectValue placeholder={updating ? "Updating..." : "Change Status"} />
+            </SelectTrigger>
+            <SelectContent>
+              {ORDER_STATUSES.map((s) => {
+                const cfg = orderStatusConfig(s.value)
+                return (
+                  <SelectItem key={s.value} value={s.value}>
+                    <span className="flex items-center gap-2">
+                      {s.label}
+                    </span>
+                  </SelectItem>
+                )
+              })}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 hover:bg-muted/70"
+            onClick={onClearSelection}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
 }
 
 function OrdersTable({
@@ -1792,6 +1941,9 @@ function OrdersTable({
   onUpdateStatus,
   onCreateCourier,
   onConfirmPayment,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
 }: OrdersTableProps) {
   return (
     <motion.div variants={itemVariants}>
@@ -1801,6 +1953,13 @@ function OrdersTable({
             <Table>
               <TableHeader>
                 <TableRow className="border-border/50 hover:bg-transparent bg-muted/30">
+                  <TableHead className="text-xs text-muted-foreground font-medium w-10">
+                    <Checkbox
+                      checked={orders.length > 0 && selectedIds.size === orders.length}
+                      onCheckedChange={onToggleSelectAll}
+                      className="h-4 w-4"
+                    />
+                  </TableHead>
                   <TableHead className="text-xs text-muted-foreground font-medium">
                     Order ID
                   </TableHead>
@@ -1842,8 +2001,16 @@ function OrdersTable({
                         initial="hidden"
                         animate="visible"
                         exit="exit"
-                        className="border-b border-border/30 hover:bg-muted/30 transition-colors"
+                        className={`border-b border-border/30 table-row-hover ${selectedIds.has(order.id) ? "bg-emerald-500/[0.04]" : ""}`}
                       >
+                        {/* Checkbox */}
+                        <TableCell className="w-10">
+                          <Checkbox
+                            checked={selectedIds.has(order.id)}
+                            onCheckedChange={() => onToggleSelect(order.id)}
+                            className="h-4 w-4"
+                          />
+                        </TableCell>
                         {/* Order ID */}
                         <TableCell>
                           <span className="text-xs font-mono text-muted-foreground" title={order.id}>
@@ -2005,6 +2172,8 @@ export function OrdersView() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [viewMode, setViewMode] = useState<"table" | "pipeline">("table")
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkUpdating, setBulkUpdating] = useState(false)
 
   // ── Fetch orders ────────────────────────────────────────────
   const fetchOrders = useCallback(async () => {
@@ -2257,6 +2426,62 @@ export function OrdersView() {
     setPaymentFilter("all")
   }
 
+  // ── Bulk selection handlers ──────────────────────────────────
+  const handleToggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }, [])
+
+  const handleToggleSelectAll = useCallback(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === filteredOrders.length) {
+        return new Set()
+      }
+      return new Set(filteredOrders.map((o) => o.id))
+    })
+  }, [filteredOrders])
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedIds(new Set())
+  }, [])
+
+  const handleBulkStatusUpdate = useCallback(async (newStatus: string) => {
+    if (selectedIds.size === 0) return
+    setBulkUpdating(true)
+    try {
+      const ids = Array.from(selectedIds)
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          fetch(`/api/orders?id=${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: newStatus }),
+          })
+        )
+      )
+      const succeeded = results.filter((r) => r.status === "fulfilled").length
+      const failed = results.filter((r) => r.status === "rejected").length
+      if (failed === 0) {
+        toast.success(`Updated ${succeeded} orders to "${newStatus}"`)
+      } else {
+        toast.warning(`Updated ${succeeded} orders, ${failed} failed`)
+      }
+      setSelectedIds(new Set())
+      fetchOrders()
+    } catch {
+      toast.error("Failed to update order statuses")
+    } finally {
+      setBulkUpdating(false)
+    }
+  }, [selectedIds, fetchOrders])
+
   // ── Loading state ────────────────────────────────────────────
   if (loading) {
     return (
@@ -2371,7 +2596,7 @@ export function OrdersView() {
             </Button>
             <Button
               onClick={handleOpenNewOrder}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none btn-cta-shine"
             >
               <Plus className="h-4 w-4" />
               New Order
@@ -2412,8 +2637,19 @@ export function OrdersView() {
           onUpdateStatus={handleUpdateStatus}
           onCreateCourier={handleCreateCourier}
           onConfirmPayment={handleConfirmPayment}
+          selectedIds={selectedIds}
+          onToggleSelect={handleToggleSelect}
+          onToggleSelectAll={handleToggleSelectAll}
         />
       )}
+
+      {/* Bulk Action Bar */}
+      <BulkActionBar
+        selectedCount={selectedIds.size}
+        onClearSelection={handleClearSelection}
+        onBulkStatusUpdate={handleBulkStatusUpdate}
+        updating={bulkUpdating}
+      />
       {!hasNoOrders && !hasNoResults && viewMode === "pipeline" && (
         <PipelineView
           orders={filteredOrders}

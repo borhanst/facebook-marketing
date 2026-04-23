@@ -318,7 +318,7 @@ function EmptyState({ onGenerate }: { onGenerate: () => void }) {
       className="flex flex-col items-center justify-center py-16 md:py-24"
     >
       <div className="relative mb-8">
-        <div className="flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20">
+        <div className="flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20 empty-float">
           <Sparkles className="h-10 w-10 text-amber-400" />
         </div>
         <div className="absolute -right-3 -top-3 h-8 w-8 rounded-full bg-amber-500/15 border border-amber-500/25 flex items-center justify-center">
@@ -814,7 +814,7 @@ function GeneratePanel({
                           <Button
                             onClick={onPublishNow}
                             disabled={saving}
-                            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+                            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white gap-2 btn-cta-shine"
                           >
                             {saving ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />

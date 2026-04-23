@@ -6,6 +6,7 @@ import { useNavStore, type NavItem } from "@/stores/use-nav-store"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { ThemeProvider } from "next-themes"
 import { useEffect } from "react"
+import { motion, AnimatePresence } from "framer-motion"
 import {
   DashboardView,
 } from "@/components/dashboard/dashboard-view"
@@ -36,39 +37,58 @@ import {
 import { Header } from "@/components/header"
 import { CommandPalette } from "@/components/command-palette"
 
+const pageVariants = {
+  initial: { opacity: 0, y: 8 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring" as const, stiffness: 380, damping: 30, mass: 0.8 },
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    transition: { duration: 0.15, ease: "easeIn" as const },
+  },
+}
+
+const viewMap: Record<string, React.ComponentType> = {
+  dashboard: DashboardView,
+  pages: PagesView,
+  products: ProductsView,
+  posts: PostsView,
+  marketing: MarketingView,
+  comments: CommentsView,
+  orders: OrdersView,
+  revenue: RevenueView,
+  settings: SettingsView,
+}
+
 function MainContent() {
   const { activeNav, setActiveNav } = useNavStore()
 
   useEffect(() => {
-    const handler = (e: CustomEvent) => {
+    const handler = ((e: CustomEvent) => {
       setActiveNav(e.detail as NavItem)
-    }
+    }) as EventListener
     window.addEventListener("navigate", handler)
     return () => window.removeEventListener("navigate", handler)
   }, [setActiveNav])
 
-  switch (activeNav) {
-    case "dashboard":
-      return <DashboardView />
-    case "pages":
-      return <PagesView />
-    case "products":
-      return <ProductsView />
-    case "posts":
-      return <PostsView />
-    case "marketing":
-      return <MarketingView />
-    case "comments":
-      return <CommentsView />
-    case "orders":
-      return <OrdersView />
-    case "revenue":
-      return <RevenueView />
-    case "settings":
-      return <SettingsView />
-    default:
-      return <DashboardView />
-  }
+  const ViewComponent = viewMap[activeNav] || DashboardView
+
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={activeNav}
+        variants={pageVariants}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+      >
+        <ViewComponent />
+      </motion.div>
+    </AnimatePresence>
+  )
 }
 
 function AppContent() {

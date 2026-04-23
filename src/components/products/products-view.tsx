@@ -19,6 +19,9 @@ import {
   X,
   LayoutGrid,
   List,
+  DollarSign,
+  AlertOctagon,
+  Ban,
 } from "lucide-react"
 import {
   Card,
@@ -199,6 +202,81 @@ function TableSkeleton() {
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+// ── Product Quick Stats Bar ────────────────────────────────────
+
+interface ProductQuickStatsProps {
+  products: Product[]
+}
+
+function ProductQuickStats({ products }: ProductQuickStatsProps) {
+  const stats = useMemo(() => {
+    const activeProducts = products.filter((p) => p.status === "active")
+    const totalProducts = products.length
+    const totalInventoryValue = activeProducts.reduce((sum, p) => sum + (p.price * p.stockQuantity), 0)
+    const lowStockCount = activeProducts.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= 10).length
+    const outOfStockCount = activeProducts.filter((p) => p.stockQuantity === 0).length
+    return { totalProducts, totalInventoryValue, lowStockCount, outOfStockCount }
+  }, [products])
+
+  const cards = [
+    {
+      title: "Total Products",
+      value: String(stats.totalProducts),
+      icon: Package,
+      iconBgClass: "bg-emerald-500/10 text-emerald-400",
+      format: false,
+    },
+    {
+      title: "Inventory Value",
+      value: formatPrice(stats.totalInventoryValue, "BDT"),
+      icon: DollarSign,
+      iconBgClass: "bg-sky-500/10 text-sky-400",
+      format: false,
+    },
+    {
+      title: "Low Stock Alert",
+      value: String(stats.lowStockCount),
+      icon: AlertTriangle,
+      iconBgClass: "bg-amber-500/10 text-amber-400",
+      format: false,
+    },
+    {
+      title: "Out of Stock",
+      value: String(stats.outOfStockCount),
+      icon: AlertOctagon,
+      iconBgClass: "bg-rose-500/10 text-rose-400",
+      format: false,
+    },
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((card) => {
+          const Icon = card.icon
+          return (
+            <Card key={card.title} className="group gap-4 glow-card stat-shimmer py-4">
+              <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {card.title}
+                </CardDescription>
+                <div
+                  className={`flex items-center justify-center h-9 w-9 rounded-lg shrink-0 transition-all duration-300 group-hover:scale-110 icon-glow ${card.iconBgClass}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <span className={`text-2xl font-bold tracking-tight`}>{card.value}</span>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+    </motion.div>
   )
 }
 
@@ -458,7 +536,7 @@ function EmptyState({ onAdd }: EmptyStateProps) {
     >
       <Card className="py-12 px-6">
         <CardContent className="flex flex-col items-center gap-4 text-center">
-          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+          <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 empty-float">
             <Package className="h-8 w-8 text-emerald-400" />
           </div>
           <div>
@@ -570,7 +648,7 @@ function ProductsTable({
                       initial="hidden"
                       animate="visible"
                       exit="exit"
-                      className="border-b border-border/30 hover:bg-muted/30 transition-colors"
+                      className="border-b border-border/30 table-row-hover"
                     >
                       {/* Product Name + Thumbnail */}
                       <TableCell>
@@ -1185,6 +1263,19 @@ export function ProductsView() {
           </div>
           <Skeleton className="h-9 w-32 rounded-md" />
         </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i} className="gap-4 py-4">
+              <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-8 w-8 rounded-lg" />
+              </CardHeader>
+              <CardContent className="pt-0">
+                <Skeleton className="h-7 w-20" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
         <FilterBarSkeleton />
         <TableSkeleton />
       </div>
@@ -1250,7 +1341,7 @@ export function ProductsView() {
           </div>
           <Button
             onClick={handleOpenAdd}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex-1 sm:flex-none btn-cta-shine"
           >
             <Plus className="h-4 w-4" />
             Add Product
@@ -1270,6 +1361,9 @@ export function ProductsView() {
           filteredCount={filteredProducts.length}
         />
       )}
+
+      {/* Product Quick Stats */}
+      {!hasNoProducts && <ProductQuickStats products={products} />}
 
       {/* Empty State */}
       {hasNoProducts && <EmptyState onAdd={handleOpenAdd} />}

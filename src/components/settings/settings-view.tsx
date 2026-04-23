@@ -540,7 +540,7 @@ export function SettingsView() {
         <Button
           onClick={handleSave}
           disabled={saving}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto"
+          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm w-full sm:w-auto btn-cta-shine"
         >
           {saving ? (
             <>
@@ -912,7 +912,7 @@ export function SettingsView() {
             onClick={handleSave}
             disabled={saving}
             size="lg"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/25 px-8 transition-shadow duration-300 hover:shadow-emerald-500/40"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/25 px-8 transition-shadow duration-300 hover:shadow-emerald-500/40 btn-cta-shine"
           >
             {saving ? (
               <>

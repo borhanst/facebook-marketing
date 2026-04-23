@@ -431,6 +431,52 @@ function CommandListWrapper({
               </div>
             </div>
           )}
+
+          {/* Keyboard Shortcuts Section */}
+          <div className="border-t border-border/30 mt-1.5 mx-2 pt-2 pb-1">
+            <div className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground/70 uppercase tracking-wider">
+              Keyboard Shortcuts
+            </div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 px-2">
+              <div className="flex items-center justify-between py-1">
+                <span className="text-[11px] text-muted-foreground/60">Open palette</span>
+                <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">
+                  ⌘K
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between py-1">
+                <span className="text-[11px] text-muted-foreground/60">Navigate</span>
+                <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">
+                  G +
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between py-1">
+                <span className="text-[11px] text-muted-foreground/60">New item</span>
+                <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">
+                  N +
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between py-1">
+                <span className="text-[11px] text-muted-foreground/60">Select</span>
+                <div className="flex gap-0.5">
+                  <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">↑</kbd>
+                  <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">↓</kbd>
+                </div>
+              </div>
+              <div className="flex items-center justify-between py-1">
+                <span className="text-[11px] text-muted-foreground/60">Confirm</span>
+                <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">
+                  ↵
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between py-1">
+                <span className="text-[11px] text-muted-foreground/60">Close</span>
+                <kbd className="inline-flex h-4 items-center rounded border border-border/30 bg-muted/30 px-1 font-mono text-[9px] text-muted-foreground/40">
+                  Esc
+                </kbd>
+              </div>
+            </div>
+          </div>
         </>
       )}
     </div>

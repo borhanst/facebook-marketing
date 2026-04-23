@@ -962,7 +962,7 @@ export function CommentsView() {
         <motion.div variants={itemVariants}>
           <Card className="gap-4">
             <CardContent className="flex flex-col items-center justify-center py-16">
-              <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
+              <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center mb-3 empty-float">
                 <MessageSquare className="h-5 w-5 text-muted-foreground" />
               </div>
               <h3 className="text-sm font-semibold">No comments found</h3>

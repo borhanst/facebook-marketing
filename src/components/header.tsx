@@ -1,12 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { useTheme } from "next-themes"
 import { useNavStore } from "@/stores/use-nav-store"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
-import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink, Check, CheckCheck } from "lucide-react"
+import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink, Check, CheckCheck, Sun, Moon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -69,8 +70,15 @@ function formatTimestamp(timeStr: string): string {
 
 export function Header() {
   const { activeNav } = useNavStore()
+  const { theme, setTheme } = useTheme()
   const [notifications, setNotifications] = useState<Notification[]>(initialNotifications)
   const [open, setOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true)
+  }, [])
 
   const unreadCount = notifications.filter((n) => n.unread).length
 
@@ -109,6 +117,32 @@ export function Header() {
             <span className="text-xs">⌘</span>K
           </kbd>
         </div>
+
+        {mounted && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 relative cursor-pointer"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            aria-label="Toggle theme"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={theme === "dark" ? "sun" : "moon"}
+                initial={{ rotate: -90, opacity: 0, scale: 0.5 }}
+                animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                exit={{ rotate: 90, opacity: 0, scale: 0.5 }}
+                transition={{ duration: 0.2 }}
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </motion.span>
+            </AnimatePresence>
+          </Button>
+        )}
 
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>

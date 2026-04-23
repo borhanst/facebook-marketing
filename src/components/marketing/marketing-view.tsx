@@ -203,7 +203,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
       className="flex flex-col items-center justify-center py-16 md:py-24"
     >
       <div className="relative mb-8">
-        <div className="flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20">
+        <div className="flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 empty-float">
           <Target className="h-10 w-10 text-emerald-400" />
         </div>
         <div className="absolute -right-3 -top-3 h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
@@ -222,7 +222,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
 
       <Button
         onClick={onCreate}
-        className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white gap-2 px-5 shadow-lg shadow-emerald-500/20"
+        className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white gap-2 px-5 shadow-lg shadow-emerald-500/20 btn-cta-shine"
       >
         <Sparkles className="h-4 w-4" />
         Create Your First Plan
@@ -860,7 +860,7 @@ export function MarketingView() {
 
         <Button
           onClick={openCreateDialog}
-          className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white gap-2 shadow-lg shadow-emerald-500/20 h-9 px-4"
+          className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white gap-2 shadow-lg shadow-emerald-500/20 h-9 px-4 btn-cta-shine"
         >
           <Plus className="h-4 w-4" />
           Create Plan

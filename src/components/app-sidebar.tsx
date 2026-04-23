@@ -63,7 +63,7 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-2 py-2">
+      <SidebarContent className="px-2 py-2 relative sidebar-gradient-overlay">
         <SidebarGroup>
           <SidebarGroupLabel className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">
             Main Menu
@@ -135,8 +135,8 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-3 group-data-[collapsible=icon]:p-2">
-        <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-muted/30 group-data-[collapsible=icon]:hidden">
-          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white">
+        <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl glass-card group-data-[collapsible=icon]:hidden relative z-10">
+          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white shadow-md shadow-violet-500/20">
             U
           </div>
           <div className="flex flex-col flex-1 min-w-0">

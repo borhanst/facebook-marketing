@@ -237,7 +237,7 @@ function EmptyState({ onConnect }: { onConnect: () => void }) {
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="h-24 w-24 rounded-full bg-emerald-500/10 animate-pulse" style={{ animationDelay: "0.5s" }} />
         </div>
-        <div className="relative flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20">
+        <div className="relative flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 empty-float">
           <Facebook className="h-10 w-10 text-emerald-400" style={{ filter: "drop-shadow(0 0 12px oklch(0.6 0.18 165 / 60%))" }} />
         </div>
         <div className="absolute -right-3 -top-3 h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
@@ -256,7 +256,7 @@ function EmptyState({ onConnect }: { onConnect: () => void }) {
 
       <Button
         onClick={onConnect}
-        className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 px-5 shadow-lg shadow-emerald-500/20"
+        className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 px-5 shadow-lg shadow-emerald-500/20 btn-cta-shine"
       >
         <Plus className="h-4 w-4" />
         Connect Your First Page
@@ -539,7 +539,7 @@ function ConnectPageDialog({ open, onOpenChange, onSubmit, loading }: ConnectPag
             <Button
               type="submit"
               disabled={loading || !name.trim() || !pageId.trim() || !accessToken.trim() || !category}
-              className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+              className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white gap-2 btn-cta-shine"
             >
               {loading ? (
                 <>
@@ -787,7 +787,7 @@ export function PagesView() {
         </div>
         <Button
           onClick={() => setDialogOpen(true)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-lg shadow-emerald-500/20 self-start sm:self-auto gradient-border"
+          className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-lg shadow-emerald-500/20 self-start sm:self-auto gradient-border btn-cta-shine"
         >
           <Plus className="h-4 w-4" />
           Connect Page

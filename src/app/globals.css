@@ -468,3 +468,155 @@
     transform: translateY(-40px) scale(0.5);
   }
 }
+
+/* ── Table row hover enhancements ─────────────────────────── */
+.table-row-hover {
+  transition: all 0.2s ease;
+  border-left: 3px solid transparent;
+}
+
+.table-row-hover:hover {
+  border-left-color: oklch(0.6 0.18 165 / 60%);
+  background: oklch(0.6 0.15 165 / 5%) !important;
+  box-shadow: 0 2px 8px oklch(0 0 0 / 8%), inset 0 0 0 1px oklch(1 0 0 / 3%);
+}
+
+/* ── Button press micro-interaction ───────────────────────── */
+.btn-press {
+  transition: all 0.15s ease;
+}
+
+.btn-press:active {
+  transform: scale(0.97);
+}
+
+/* ── CTA button shine/shimmer effect ──────────────────────── */
+.btn-cta-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-cta-shine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    oklch(1 0 0 / 15%),
+    transparent
+  );
+  transition: none;
+  pointer-events: none;
+}
+
+.btn-cta-shine:hover::after {
+  animation: cta-shine-sweep 0.6s ease forwards;
+}
+
+@keyframes cta-shine-sweep {
+  0% { left: -100%; }
+  100% { left: 120%; }
+}
+
+/* ── Gentle floating animation for empty states ───────────── */
+@keyframes gentle-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.empty-float {
+  animation: gentle-float 3s ease-in-out infinite;
+}
+
+/* ── Stat card shimmer on hover ───────────────────────────── */
+.stat-shimmer {
+  position: relative;
+  transition: all 0.35s ease;
+}
+
+.stat-shimmer::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    oklch(0.6 0.15 165 / 0%),
+    oklch(0.6 0.15 165 / 0%)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  transition: background 0.5s ease;
+}
+
+.stat-shimmer:hover::before {
+  background: linear-gradient(
+    135deg,
+    oklch(0.6 0.15 165 / 50%),
+    oklch(0.55 0.12 195 / 30%),
+    oklch(0.5 0.18 150 / 50%),
+    oklch(0.6 0.15 165 / 30%)
+  );
+  background-size: 200% 200%;
+  animation: stat-shimmer-move 2s ease-in-out infinite;
+}
+
+@keyframes stat-shimmer-move {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ── Sidebar bottom gradient overlay ──────────────────────── */
+.sidebar-gradient-overlay::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 80px;
+  background: linear-gradient(
+    to top,
+    oklch(0.205 0 0 / 90%),
+    oklch(0.205 0 0 / 0%)
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── Dialog improved backdrop ─────────────────────────────── */
+.dialog-backdrop-blur {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ── Badge scale-in animation ─────────────────────────────── */
+@keyframes badge-scale-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.badge-animate {
+  animation: badge-scale-in 0.35s ease-out forwards;
+}

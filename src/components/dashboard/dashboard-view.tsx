@@ -311,7 +311,7 @@ interface StatCardProps {
 function StatCard({ title, value, icon: Icon, trend, iconBgClass }: StatCardProps) {
   return (
     <motion.div variants={itemVariants}>
-      <Card className="group gap-4 glow-card py-4">
+      <Card className="group gap-4 glow-card stat-shimmer py-4">
         <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
           <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {title}
@@ -487,7 +487,7 @@ function RecentOrders({ orders }: RecentOrdersProps) {
           </CardHeader>
           <CardContent>
             <div className="flex flex-col items-center justify-center py-10 text-center">
-              <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
+              <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center mb-3 empty-float">
                 <ShoppingCart className="h-5 w-5 text-muted-foreground" />
               </div>
               <p className="text-sm text-muted-foreground">No orders yet</p>
@@ -588,7 +588,7 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
           </CardHeader>
           <CardContent>
             <div className="flex flex-col items-center justify-center py-10 text-center">
-              <Clock className="h-8 w-8 text-muted-foreground/40 mb-3" />
+              <Clock className="h-8 w-8 text-muted-foreground/40 mb-3 empty-float" />
               <p className="text-sm text-muted-foreground">No recent activity</p>
             </div>
           </CardContent>
