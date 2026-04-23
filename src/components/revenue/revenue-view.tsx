@@ -221,6 +221,27 @@ function isThisMonth(dateStr: string): boolean {
   return date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear()
 }
 
+function isThisYear(dateStr: string): boolean {
+  const date = new Date(dateStr)
+  const today = new Date()
+  return date.getFullYear() === today.getFullYear()
+}
+
+type DateFilter = "all" | "today" | "week" | "month" | "year"
+
+function filterByDate(revenues: Revenue[], dateFilter: DateFilter): Revenue[] {
+  if (dateFilter === "all") return revenues
+  return revenues.filter((r) => {
+    switch (dateFilter) {
+      case "today": return isToday(r.createdAt)
+      case "week": return isThisWeek(r.createdAt)
+      case "month": return isThisMonth(r.createdAt)
+      case "year": return isThisYear(r.createdAt)
+      default: return true
+    }
+  })
+}
+
 // ── Revenue Chart ────────────────────────────────────────────
 
 const revenueChartConfig: ChartConfig = {
@@ -401,15 +422,15 @@ function StatsRowSkeleton() {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {Array.from({ length: 4 }).map((_, i) => (
-        <Card key={i} className="gap-4 py-4">
-          <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+        <div key={i} className="skeleton-shimmer-card shimmer p-4 gap-4 flex flex-col">
+          <div className="flex items-center justify-between pb-0">
             <Skeleton className="h-3 w-20" />
             <Skeleton className="h-8 w-8 rounded-lg" />
-          </CardHeader>
-          <CardContent className="pt-0">
+          </div>
+          <div className="pt-2">
             <Skeleton className="h-7 w-20" />
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       ))}
     </div>
   )
@@ -417,25 +438,23 @@ function StatsRowSkeleton() {
 
 function TableSkeleton() {
   return (
-    <Card className="gap-0 overflow-hidden">
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <div className="divide-y divide-border/30">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 px-4 py-3">
-                <Skeleton className="h-4 w-24 shrink-0" />
-                <Skeleton className="h-4 w-20 shrink-0" />
-                <Skeleton className="h-5 w-16 rounded-md shrink-0" />
-                <Skeleton className="h-4 w-20 shrink-0" />
-                <Skeleton className="h-4 w-24 shrink-0" />
-                <div className="flex-1" />
-                <Skeleton className="h-8 w-8 rounded-md" />
-              </div>
-            ))}
-          </div>
+    <div className="skeleton-shimmer-card shimmer overflow-hidden">
+      <div className="overflow-x-auto">
+        <div className="divide-y divide-border/30">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3">
+              <Skeleton className="h-4 w-24 shrink-0" />
+              <Skeleton className="h-4 w-20 shrink-0" />
+              <Skeleton className="h-5 w-16 rounded-md shrink-0" />
+              <Skeleton className="h-4 w-20 shrink-0" />
+              <Skeleton className="h-4 w-24 shrink-0" />
+              <div className="flex-1" />
+              <Skeleton className="h-8 w-8 rounded-md" />
+            </div>
+          ))}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }
 
@@ -999,6 +1018,7 @@ export function RevenueView() {
   const [revenues, setRevenues] = useState<Revenue[]>([])
   const [orders, setOrders] = useState<{ id: string; customerName: string }[]>([])
   const [loading, setLoading] = useState(true)
+  const [dateFilter, setDateFilter] = useState<DateFilter>("all")
 
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -1124,6 +1144,9 @@ export function RevenueView() {
     }
   }
 
+  // Filtered revenues based on date filter (must be before early return for hooks)
+  const filteredRevenues = useMemo(() => filterByDate(revenues, dateFilter), [revenues, dateFilter])
+
   // ── Loading state ────────────────────────────────────────────
   if (loading) {
     return (
@@ -1218,21 +1241,53 @@ export function RevenueView() {
 
       {!hasNoRevenues && (
         <>
+          {/* Date Filter Buttons */}
+          <motion.div variants={itemVariants}>
+            <div className="flex items-center gap-2 flex-wrap">
+              {([
+                { key: "all" as DateFilter, label: "All Time", icon: CalendarDays },
+                { key: "today" as DateFilter, label: "Today", icon: TrendingUp },
+                { key: "week" as DateFilter, label: "This Week", icon: BarChart3 },
+                { key: "month" as DateFilter, label: "This Month", icon: Banknote },
+                { key: "year" as DateFilter, label: "This Year", icon: DollarSign },
+              ]).map((filter) => {
+                const isActive = dateFilter === filter.key
+                const FilterIcon = filter.icon
+                return (
+                  <Button
+                    key={filter.key}
+                    size="sm"
+                    variant={isActive ? "default" : "outline"}
+                    onClick={() => setDateFilter(filter.key)}
+                    className={`h-8 text-xs font-medium gap-1.5 transition-all duration-200 ${
+                      isActive
+                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-500/25"
+                        : "bg-background/50 text-muted-foreground hover:bg-muted/80 hover:text-foreground border-border/50"
+                    }`}
+                  >
+                    <FilterIcon className="h-3.5 w-3.5" />
+                    {filter.label}
+                  </Button>
+                )
+              })}
+            </div>
+          </motion.div>
+
           {/* Revenue Summary Cards */}
-          <RevenueSummaryCards revenues={revenues} />
+          <RevenueSummaryCards revenues={filteredRevenues} />
 
           {/* Stats Row */}
-          <StatsRow revenues={revenues} />
+          <StatsRow revenues={filteredRevenues} />
 
           {/* Revenue Trend Chart */}
-          <RevenueChart revenues={revenues} />
+          <RevenueChart revenues={filteredRevenues} />
 
           {/* Table + Summary Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Revenue Table */}
             <div className="lg:col-span-2">
               <RevenueTable
-                revenues={revenues}
+                revenues={filteredRevenues}
                 onEdit={handleOpenEdit}
                 onDelete={(r) => {
                   setDeletingRevenue(r)
@@ -1243,7 +1298,7 @@ export function RevenueView() {
 
             {/* Revenue Summary */}
             <div>
-              <RevenueSummary revenues={revenues} />
+              <RevenueSummary revenues={filteredRevenues} />
             </div>
           </div>
         </>

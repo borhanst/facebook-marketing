@@ -22,6 +22,7 @@ import {
   DollarSign,
   AlertOctagon,
   Ban,
+  Copy,
 } from "lucide-react"
 import {
   Card,
@@ -176,32 +177,30 @@ function FilterBarSkeleton() {
 
 function TableSkeleton() {
   return (
-    <Card className="gap-4">
-      <CardContent className="p-0">
-        <div className="p-4 border-b border-border/50">
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-5 w-16 rounded-md" />
-          </div>
+    <div className="skeleton-shimmer-card shimmer overflow-hidden">
+      <div className="p-4 border-b border-border/50">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-5 w-16 rounded-md" />
         </div>
-        <div className="divide-y divide-border/30">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-4 px-4 py-3">
-              <Skeleton className="h-9 w-9 rounded-lg shrink-0" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-5 w-16 rounded-md" />
-              <Skeleton className="h-5 w-20 rounded-md" />
-              <Skeleton className="h-3 w-16" />
-              <Skeleton className="h-8 w-8 rounded-md" />
+      </div>
+      <div className="divide-y divide-border/30">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4 px-4 py-3">
+            <Skeleton className="h-9 w-9 rounded-lg shrink-0" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-5 w-16 rounded-md" />
+            <Skeleton className="h-5 w-20 rounded-md" />
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-8 w-8 rounded-md" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -597,6 +596,7 @@ function NoResults({ onClear }: NoResultsProps) {
 interface ProductsTableProps {
   products: Product[]
   onEdit: (product: Product) => void
+  onDuplicate: (product: Product) => void
   onDelete: (product: Product) => void
   onToggleStatus: (product: Product) => void
 }
@@ -604,6 +604,7 @@ interface ProductsTableProps {
 function ProductsTable({
   products,
   onEdit,
+  onDuplicate,
   onDelete,
   onToggleStatus,
 }: ProductsTableProps) {
@@ -783,6 +784,13 @@ function ProductsTable({
                               Edit
                             </DropdownMenuItem>
                             <DropdownMenuItem
+                              onClick={() => onDuplicate(product)}
+                              className="gap-2 cursor-pointer"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                              Duplicate
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
                               onClick={() => onToggleStatus(product)}
                               className="gap-2 cursor-pointer"
                             >
@@ -826,6 +834,7 @@ function ProductsTable({
 interface ProductGridProps {
   products: Product[]
   onEdit: (product: Product) => void
+  onDuplicate: (product: Product) => void
   onDelete: (product: Product) => void
   onToggleStatus: (product: Product) => void
 }
@@ -833,6 +842,7 @@ interface ProductGridProps {
 function ProductGrid({
   products,
   onEdit,
+  onDuplicate,
   onDelete,
   onToggleStatus,
 }: ProductGridProps) {
@@ -1162,6 +1172,20 @@ export function ProductsView() {
     setDialogOpen(true)
   }
 
+  const handleDuplicate = (product: Product) => {
+    setEditingProduct(null)
+    setFormData({
+      name: `${product.name} (Copy)`,
+      description: product.description || "",
+      price: String(product.price),
+      currency: product.currency,
+      category: product.category || "",
+      imageUrl: product.imageUrl || "",
+      stockQuantity: String(product.stockQuantity),
+    })
+    setDialogOpen(true)
+  }
+
   const handleSubmit = async () => {
     if (!formData.name.trim() || !formData.price) return
     setSaving(true)
@@ -1385,6 +1409,7 @@ export function ProductsView() {
               <ProductsTable
                 products={filteredProducts}
                 onEdit={handleOpenEdit}
+                onDuplicate={handleDuplicate}
                 onDelete={(p) => {
                   setDeletingProduct(p)
                   setDeleteDialogOpen(true)
@@ -1403,6 +1428,7 @@ export function ProductsView() {
               <ProductGrid
                 products={filteredProducts}
                 onEdit={handleOpenEdit}
+                onDuplicate={handleDuplicate}
                 onDelete={(p) => {
                   setDeletingProduct(p)
                   setDeleteDialogOpen(true)

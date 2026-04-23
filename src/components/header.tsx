@@ -6,8 +6,8 @@ import { useTheme } from "next-themes"
 import { useNavStore } from "@/stores/use-nav-store"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
-import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink, Check, CheckCheck, Sun, Moon } from "lucide-react"
+import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
+import { Bell, Search, ShoppingCart, MessageSquare, CreditCard, Truck, ExternalLink, Check, CheckCheck, Sun, Moon, Home } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -96,7 +96,16 @@ export function Header() {
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-2 h-4" />
       <Breadcrumb>
-        <BreadcrumbList>
+        <BreadcrumbList className="items-center">
+          <BreadcrumbItem className="hidden sm:block">
+            <BreadcrumbPage className="text-xs font-medium text-muted-foreground/60 hover:text-muted-foreground transition-colors cursor-default">
+              <Home className="h-3 w-3 inline mr-1" />
+              Home
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+          <BreadcrumbItem className="hidden sm:block">
+            <BreadcrumbSeparator className="text-muted-foreground/30" />
+          </BreadcrumbItem>
           <BreadcrumbItem>
             <BreadcrumbPage className="text-sm font-medium text-foreground">
               {navLabels[activeNav] || "Dashboard"}
@@ -168,7 +177,7 @@ export function Header() {
               </AnimatePresence>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 p-0">
+          <PopoverContent align="end" className="w-80 p-0 notification-gradient-border rounded-lg">
             <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold text-foreground">Notifications</h3>

@@ -84,6 +84,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Copy, History } from "lucide-react"
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -381,15 +382,15 @@ function StatsRowSkeleton() {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {Array.from({ length: 4 }).map((_, i) => (
-        <Card key={i} className="gap-4 py-4">
-          <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+        <div key={i} className="skeleton-shimmer-card shimmer p-4 gap-4 flex flex-col">
+          <div className="flex items-center justify-between pb-0">
             <Skeleton className="h-3 w-20" />
             <Skeleton className="h-8 w-8 rounded-lg" />
-          </CardHeader>
-          <CardContent className="pt-0">
+          </div>
+          <div className="pt-2">
             <Skeleton className="h-7 w-12" />
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       ))}
     </div>
   )
@@ -407,29 +408,27 @@ function FilterBarSkeleton() {
 
 function TableSkeleton() {
   return (
-    <Card className="gap-0 overflow-hidden">
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <div className="divide-y divide-border/30">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 px-4 py-3">
-                <Skeleton className="h-4 w-20 shrink-0" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-36" />
-                  <Skeleton className="h-3 w-24" />
-                </div>
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-5 w-16 rounded-md" />
-                <Skeleton className="h-5 w-16 rounded-md" />
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-8 w-8 rounded-md" />
+    <div className="skeleton-shimmer-card shimmer overflow-hidden">
+      <div className="overflow-x-auto">
+        <div className="divide-y divide-border/30">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3">
+              <Skeleton className="h-4 w-20 shrink-0" />
+              <div className="flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3 w-24" />
               </div>
-            ))}
-          </div>
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-5 w-16 rounded-md" />
+              <Skeleton className="h-5 w-16 rounded-md" />
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-8 w-8 rounded-md" />
+            </div>
+          ))}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }
 
@@ -503,6 +502,32 @@ function StatsRow({ orders }: StatsRowProps) {
   )
 }
 
+function useSearchHistory() {
+  const STORAGE_KEY = "socialsell_order_search_history"
+
+  const getHistory = useCallback((): string[] => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY)
+      return stored ? JSON.parse(stored) : []
+    } catch {
+      return []
+    }
+  }, [])
+
+  const saveHistory = useCallback((term: string) => {
+    if (!term.trim()) return
+    const history = getHistory().filter((h) => h.toLowerCase() !== term.toLowerCase())
+    history.unshift(term)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 5)))
+  }, [getHistory])
+
+  const clearHistory = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEY)
+  }, [])
+
+  return { getHistory, saveHistory, clearHistory }
+}
+
 interface OrderFilterBarProps {
   searchQuery: string
   setSearchQuery: (q: string) => void
@@ -517,13 +542,30 @@ interface OrderFilterBarProps {
 function OrderFilterBar({
   searchQuery,
   setSearchQuery,
-  statusFilter,
+ statusFilter,
   setStatusFilter,
   paymentFilter,
   setPaymentFilter,
   totalOrders,
   filteredCount,
 }: OrderFilterBarProps) {
+  const { getHistory, saveHistory, clearHistory } = useSearchHistory()
+  const [searchFocused, setSearchFocused] = useState(false)
+
+  // Save search to history on blur
+  const handleSearchBlur = useCallback(() => {
+    setSearchFocused(false)
+    if (searchQuery.trim()) {
+      saveHistory(searchQuery.trim())
+    }
+  }, [searchQuery, saveHistory])
+
+  // Auto-fill from history when selecting
+  const handleHistorySelect = useCallback((term: string) => {
+    setSearchQuery(term)
+    setSearchFocused(false)
+  }, [setSearchQuery])
+
   return (
     <motion.div variants={itemVariants}>
       <div className="flex flex-col sm:flex-row gap-3">
@@ -533,6 +575,8 @@ function OrderFilterBar({
             placeholder="Search orders by name, phone, ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={handleSearchBlur}
             className="pl-9 bg-background/50 h-9"
           />
           {searchQuery && (
@@ -544,6 +588,32 @@ function OrderFilterBar({
             >
               <X className="h-3.5 w-3.5" />
             </Button>
+          )}
+          {searchFocused && !searchQuery && getHistory().length > 0 && (
+            <div className="absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-border/50 bg-popover/95 backdrop-blur-xl shadow-lg p-1">
+              <div className="px-2 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                Recent Searches
+              </div>
+              {getHistory().map((term) => (
+                <button
+                  key={term}
+                  className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-xs text-left hover:bg-muted/50 transition-colors cursor-pointer"
+                  onClick={() => handleHistorySelect(term)}
+                >
+                  <History className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <span className="flex-1 truncate text-foreground">{term}</span>
+                </button>
+              ))}
+              <div className="border-t border-border/50 mt-1 pt-1">
+                <button
+                  className="flex items-center gap-1.5 w-full px-2 py-1 rounded-md text-[10px] text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer"
+                  onClick={() => { clearHistory(); setSearchFocused(false) }}
+                >
+                  <X className="h-3 w-3" />
+                  Clear history
+                </button>
+              </div>
+            </div>
           )}
         </div>
         <div className="relative">
@@ -1087,6 +1157,16 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
                 <span className="text-sm">{order.customerPhone}</span>
+                <button
+                  className="ml-auto p-1 rounded-md hover:bg-muted/50 transition-colors"
+                  onClick={() => {
+                    navigator.clipboard.writeText(order.customerPhone)
+                    toast.success("Phone number copied")
+                  }}
+                  title="Copy phone number"
+                >
+                  <Copy className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+                </button>
               </div>
               <div className="flex items-start gap-2.5">
                 <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
@@ -1792,10 +1872,14 @@ function PipelineView({ orders, onView }: PipelineViewProps) {
                       variants={pipelineCardVariants}
                       initial="hidden"
                       animate="visible"
-                      className="group glass-card rounded-lg border border-border/40 hover:border-emerald-500/30 transition-all duration-200 p-3 cursor-pointer"
+                      className="group glass-card rounded-lg border border-border/40 hover:border-emerald-500/30 pipeline-card-hover p-0 cursor-pointer relative overflow-hidden"
                       onClick={() => onView(order)}
-                      whileHover={{ y: -1 }}
+                      whileHover={{ y: -2, scale: 1.01 }}
                     >
+                      {/* Status-colored top bar */}
+                      <div className={`h-1 w-full bg-gradient-to-r ${col.status === "pending" ? "from-amber-500/60 to-amber-400/20" : col.status === "confirmed" ? "from-sky-500/60 to-sky-400/20" : col.status === "processing" ? "from-violet-500/60 to-violet-400/20" : col.status === "shipped" ? "from-blue-500/60 to-blue-400/20" : col.status === "delivered" ? "from-emerald-500/60 to-emerald-400/20" : "from-rose-500/60 to-rose-400/20"}`} />
+
+                      <div className="p-3">
                       {/* Customer row */}
                       <div className="flex items-start gap-2.5 mb-2.5">
                         <div
@@ -1848,6 +1932,7 @@ function PipelineView({ orders, onView }: PipelineViewProps) {
                           <Eye className="h-3 w-3" />
                           View details
                         </button>
+                      </div>
                       </div>
                     </motion.div>
                   ))

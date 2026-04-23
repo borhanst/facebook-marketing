@@ -22,6 +22,7 @@ import {
   Sparkles,
   Filter,
   Package,
+  MessageSquarePlus,
 } from "lucide-react"
 import {
   Card,
@@ -55,6 +56,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Zap } from "lucide-react"
 
 // ── Types matching actual API response ──────────────────────
 
@@ -349,14 +358,21 @@ function SentimentSummary({ positiveCount, neutralCount, negativeCount, total }:
 
 // ── Comment Card ─────────────────────────────────────────────
 
+const QUICK_REPLY_TEMPLATES = [
+  { label: "Thank you for your interest!", text: "Thank you so much for your interest! We'd love to help you. Please feel free to message us for more details or to place an order." },
+  { label: "Price & availability", text: "Thanks for reaching out! The price is mentioned in the post. This item is currently in stock and ready to ship. Would you like to place an order?" },
+  { label: "Call to action", text: "Hi there! Thanks for your comment. To place an order or learn more, please send us a message with your name, phone number, and delivery address." },
+]
+
 interface CommentCardProps {
   comment: Comment
   onAutoReply: (comment: Comment) => void
+  onQuickReply: (comment: Comment, text: string) => void
   onMarkOrder: (comment: Comment) => void
   onCreateOrder: (comment: Comment) => void
 }
 
-function CommentCard({ comment, onAutoReply, onMarkOrder, onCreateOrder }: CommentCardProps) {
+function CommentCard({ comment, onAutoReply, onQuickReply, onMarkOrder, onCreateOrder }: CommentCardProps) {
   const [expanded, setExpanded] = useState(false)
   const sentConf = sentimentConfig(comment.sentiment)
   const SentIcon = sentConf.icon
@@ -456,15 +472,41 @@ function CommentCard({ comment, onAutoReply, onMarkOrder, onCreateOrder }: Comme
                 Replied
               </Badge>
             ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-6 text-[10px] gap-1 hover:bg-emerald-500/10 hover:text-emerald-400 hover:border-emerald-500/20"
-                onClick={() => onAutoReply(comment)}
-              >
-                <Reply className="h-3 w-3" />
-                Auto Reply
-              </Button>
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 text-[10px] gap-1 hover:bg-emerald-500/10 hover:text-emerald-400 hover:border-emerald-500/20"
+                    >
+                      <Zap className="h-3 w-3" />
+                      Quick Reply
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-64">
+                    {QUICK_REPLY_TEMPLATES.map((template, idx) => (
+                      <DropdownMenuItem
+                        key={idx}
+                        onClick={() => onQuickReply(comment, template.text)}
+                        className="gap-2 cursor-pointer flex-col items-start py-2"
+                      >
+                        <span className="text-xs font-medium text-foreground">{template.label}</span>
+                        <span className="text-[10px] text-muted-foreground line-clamp-2 leading-snug">{template.text.slice(0, 80)}...</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-6 text-[10px] gap-1 hover:bg-emerald-500/10 hover:text-emerald-400 hover:border-emerald-500/20"
+                  onClick={() => onAutoReply(comment)}
+                >
+                  <Reply className="h-3 w-3" />
+                  Auto Reply
+                </Button>
+              </>
             )}
 
             <Button
@@ -489,17 +531,18 @@ interface AutoReplyDialogProps {
   comment: Comment | null
   open: boolean
   onClose: () => void
+  initialReplyText?: string
 }
 
-function AutoReplyDialog({ comment, open, onClose }: AutoReplyDialogProps) {
+function AutoReplyDialog({ comment, open, onClose, initialReplyText }: AutoReplyDialogProps) {
   const [replyText, setReplyText] = useState("")
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     if (comment && open) {
-      setReplyText("")
+      setReplyText(initialReplyText || "")
     }
-  }, [comment, open])
+  }, [comment, open, initialReplyText])
 
   const handleSendReply = async () => {
     if (!comment || !replyText.trim()) return
@@ -737,6 +780,7 @@ export function CommentsView() {
   const [replyFilter, setReplyFilter] = useState("all")
   const [orderFilter, setOrderFilter] = useState("all")
   const [autoReplyComment, setAutoReplyComment] = useState<Comment | null>(null)
+  const [quickReplyText, setQuickReplyText] = useState("")
   const [createOrderComment, setCreateOrderComment] = useState<Comment | null>(null)
 
   const fetchComments = useCallback(async () => {
@@ -981,7 +1025,8 @@ export function CommentsView() {
               <motion.div key={comment.id} variants={itemVariants} layout>
                 <CommentCard
                   comment={comment}
-                  onAutoReply={setAutoReplyComment}
+                  onAutoReply={(c) => { setQuickReplyText(""); setAutoReplyComment(c) }}
+                  onQuickReply={(c, text) => { setQuickReplyText(text); setAutoReplyComment(c) }}
                   onMarkOrder={handleMarkOrder}
                   onCreateOrder={setCreateOrderComment}
                 />
@@ -995,7 +1040,8 @@ export function CommentsView() {
       <AutoReplyDialog
         comment={autoReplyComment}
         open={!!autoReplyComment}
-        onClose={() => setAutoReplyComment(null)}
+        onClose={() => { setAutoReplyComment(null); setQuickReplyText("") }}
+        initialReplyText={quickReplyText}
       />
       <CreateOrderDialog
         comment={createOrderComment}

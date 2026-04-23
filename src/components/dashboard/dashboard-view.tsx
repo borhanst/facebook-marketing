@@ -221,30 +221,30 @@ function StatsSkeleton() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
       {Array.from({ length: 5 }).map((_, i) => (
-        <Card key={i} className="gap-4">
-          <CardHeader className="flex flex-row items-center justify-between pb-0 space-y-0">
+        <div key={i} className="skeleton-shimmer-card shimmer p-4 gap-4 flex flex-col">
+          <div className="flex items-center justify-between pb-0">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-8 w-8 rounded-lg" />
-          </CardHeader>
-          <CardContent className="pt-0">
+          </div>
+          <div className="pt-2">
             <Skeleton className="h-8 w-20 mb-2" />
             <Skeleton className="h-3 w-16" />
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       ))}
     </div>
   )
 }
 
 function BannerSkeleton() {
-  return <Skeleton className="h-36 w-full rounded-xl" />
+  return <div className="skeleton-shimmer-card shimmer h-36 w-full rounded-xl"><Skeleton className="h-full w-full rounded-xl" /></div>
 }
 
 function QuickActionsSkeleton() {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {Array.from({ length: 4 }).map((_, i) => (
-        <Skeleton key={i} className="h-24 rounded-lg" />
+        <div key={i} className="skeleton-shimmer-card shimmer h-24 rounded-lg"><Skeleton className="h-full w-full rounded-lg" /></div>
       ))}
     </div>
   )
@@ -252,49 +252,45 @@ function QuickActionsSkeleton() {
 
 function OrdersTableSkeleton() {
   return (
-    <Card className="gap-4">
-      <CardHeader>
+    <div className="skeleton-shimmer-card shimmer gap-4 flex flex-col p-6">
+      <div className="gap-1 flex flex-col">
         <Skeleton className="h-5 w-36" />
         <Skeleton className="h-3 w-48 mt-1" />
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-4">
-              <Skeleton className="h-8 w-8 rounded-full shrink-0" />
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-4 w-20 flex-1" />
-              <Skeleton className="h-4 w-16" />
-              <Skeleton className="h-5 w-20 rounded-md" />
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4">
+            <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-20 flex-1" />
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-5 w-20 rounded-md" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
 function ActivitySkeleton() {
   return (
-    <Card className="gap-4">
-      <CardHeader>
+    <div className="skeleton-shimmer-card shimmer gap-4 flex flex-col p-6">
+      <div className="gap-1 flex flex-col">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-3 w-44 mt-1" />
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-start gap-3">
-              <Skeleton className="h-8 w-8 rounded-lg shrink-0 mt-0.5" />
-              <div className="flex-1 space-y-1">
-                <Skeleton className="h-3.5 w-full max-w-xs" />
-                <Skeleton className="h-3 w-20" />
-              </div>
+      </div>
+      <div className="space-y-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="flex items-start gap-3">
+            <Skeleton className="h-8 w-8 rounded-lg shrink-0 mt-0.5" />
+            <div className="flex-1 space-y-1">
+              <Skeleton className="h-3.5 w-full max-w-xs" />
+              <Skeleton className="h-3 w-20" />
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -345,7 +341,29 @@ interface WelcomeBannerProps {
 function WelcomeBanner({ stats }: WelcomeBannerProps) {
   const hour = new Date().getHours()
   const greeting =
-    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
+    hour >= 5 && hour < 12
+      ? "Good morning"
+      : hour >= 12 && hour < 17
+        ? "Good afternoon"
+        : hour >= 17 && hour < 21
+          ? "Good evening"
+          : "Good night"
+
+  const subText =
+    hour >= 5 && hour < 12
+      ? "Let's boost your sales today!"
+      : hour >= 12 && hour < 17
+        ? "Let's check your performance"
+        : hour >= 17 && hour < 21
+          ? "Time to review today's progress"
+          : "Here's your daily summary"
+
+  const todayDate = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  })
 
   // Sparkle positions for the animated particles
   const sparkles = [
@@ -391,7 +409,13 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
           <h1 className="text-2xl md:text-3xl font-bold text-white">
             {greeting}! 👋
           </h1>
-          <p className="text-emerald-100/80 text-sm md:text-base max-w-lg">
+          <p className="text-emerald-200/90 text-sm font-medium">
+            {subText}
+          </p>
+          <p className="text-emerald-300/60 text-xs mt-0.5">
+            {todayDate}
+          </p>
+          <p className="text-emerald-100/80 text-sm md:text-base max-w-lg mt-1">
             You have{" "}
             <span className="font-semibold text-white">
               {stats.ordersToday} new order{stats.ordersToday !== 1 && "s"}
@@ -611,6 +635,14 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
             <Badge variant="secondary" className="text-[10px] font-normal">
               {activities.length} events
             </Badge>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs text-muted-foreground hover:text-emerald-400 h-7"
+              onClick={() => toast.info("Full activity log coming soon!")}
+            >
+              View All
+            </Button>
           </div>
         </CardHeader>
         <CardContent>

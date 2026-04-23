@@ -36,6 +36,7 @@ import {
 } from "@/components/settings/settings-view"
 import { Header } from "@/components/header"
 import { CommandPalette } from "@/components/command-palette"
+import { MobileBottomNav } from "@/components/mobile-bottom-nav"
 
 const pageVariants = {
   initial: { opacity: 0, y: 8 },
@@ -119,6 +120,7 @@ export default function Home() {
     >
       <div className="min-h-screen flex flex-col">
         <AppContent />
+        <MobileBottomNav />
         <CommandPalette />
         <Toaster position="top-right" richColors />
       </div>
