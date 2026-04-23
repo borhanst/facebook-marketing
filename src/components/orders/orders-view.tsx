@@ -38,6 +38,7 @@ import {
   CheckCircle,
   PackageCheck,
   Printer,
+  MessageSquare,
 } from "lucide-react"
 import {
   Card,
@@ -53,11 +54,12 @@ import {
   TableHeader,
   TableBody,
   TableHead,
-  TableRow,
+ TableRow,
   TableCell,
 } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -84,7 +86,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Copy, History } from "lucide-react"
+import { Copy as CopyIcon, History } from "lucide-react"
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -1048,11 +1050,28 @@ ${order.note ? `<div class="section"><div class="section-title">Notes</div><p st
     setTimeout(() => { printWindow.print() }, 300)
   }
 
+function nameToAvatarColor(name: string): string {
+  const colors = [
+    "bg-emerald-500/20 text-emerald-400",
+    "bg-sky-500/20 text-sky-400",
+    "bg-violet-500/20 text-violet-400",
+    "bg-amber-500/20 text-amber-400",
+    "bg-rose-500/20 text-rose-400",
+    "bg-teal-500/20 text-teal-400",
+  ]
+  let hash = 0
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return colors[Math.abs(hash) % colors.length]
+}
+
 function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps) {
   const statusConfig = order ? orderStatusConfig(order.status) : null
   const StatusIcon = statusConfig?.icon
   const paymentConfig = order ? paymentStatusConfig(order.paymentStatus) : null
   const isCancelled = order?.status === "cancelled"
+  const [orderNotes, setOrderNotes] = useState("")
 
   // Timeline steps for the order journey
   const timelineSteps = useMemo(() => {
@@ -1151,22 +1170,35 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
             </h4>
             <div className="grid gap-2.5">
               <div className="flex items-center gap-2.5">
-                <User className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Avatar className="h-7 w-7">
+                  <AvatarFallback className={`${nameToAvatarColor(order.customerName)} text-[11px] font-semibold`}>
+                    {order.customerName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)}
+                  </AvatarFallback>
+                </Avatar>
                 <span className="text-sm font-medium">{order.customerName}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="text-sm">{order.customerPhone}</span>
-                <button
-                  className="ml-auto p-1 rounded-md hover:bg-muted/50 transition-colors"
-                  onClick={() => {
-                    navigator.clipboard.writeText(order.customerPhone)
-                    toast.success("Phone number copied")
-                  }}
-                  title="Copy phone number"
-                >
-                  <Copy className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-                </button>
+                <span className="text-sm font-medium text-foreground">{order.customerPhone}</span>
+                <div className="ml-auto flex items-center gap-1">
+                  <button
+                    className="p-1 rounded-md hover:bg-muted/50 transition-colors"
+                    onClick={() => {
+                      navigator.clipboard.writeText(order.customerPhone)
+                      toast.success("Phone number copied!")
+                    }}
+                    title="Copy phone number"
+                  >
+                    <CopyIcon className="h-3.5 w-3.5 text-muted-foreground hover:text-emerald-400" />
+                  </button>
+                  <button
+                    className="p-1 rounded-md hover:bg-sky-500/10 transition-colors"
+                    onClick={() => toast.info("SMS feature coming soon!")}
+                    title="Send SMS"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-muted-foreground hover:text-sky-400" />
+                  </button>
+                </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
@@ -1329,6 +1361,22 @@ function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDialogProps
               </div>
             </>
           )}
+
+          <Separator />
+
+          {/* Order Notes */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Order Notes
+            </h4>
+            <Textarea
+              placeholder="Add notes about this order..."
+              value={orderNotes}
+              onChange={(e) => setOrderNotes(e.target.value)}
+              rows={3}
+              className="bg-background/50 resize-none text-sm"
+ />
+          </div>
 
           <Separator />
 
@@ -2190,7 +2238,7 @@ function OrdersTable({
                                 onClick={() => onClone(order)}
                                 className="gap-2 cursor-pointer"
                               >
-                                <Copy className="h-3.5 w-3.5" />
+                                <CopyIcon className="h-3.5 w-3.5" />
                                 Clone
                               </DropdownMenuItem>
                               <DropdownMenuItem

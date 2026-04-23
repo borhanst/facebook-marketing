@@ -28,6 +28,9 @@ import {
   PieChart,
   Gauge,
   CalendarDays,
+  Activity,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react"
 import {
   Card,
@@ -474,7 +477,7 @@ function WelcomeBanner({ stats }: WelcomeBannerProps) {
         <div className="relative z-10 flex flex-col gap-2">
           <div className="flex items-center gap-2 text-emerald-200">
             <Sparkles className="h-5 w-5" />
-            <span className="text-sm font-medium text-gradient-emerald">SocialSell Dashboard</span>
+            <span className="text-sm font-medium text-gradient-emerald text-shadow-glow">SocialSell Dashboard</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-bold text-white">
             {greeting}! 👋
@@ -672,18 +675,62 @@ interface ActivityFeedProps {
 }
 
 function ActivityFeed({ activities }: ActivityFeedProps) {
+  const INITIAL_COUNT = 5
+  const [showAll, setShowAll] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const displayedActivities = showAll ? activities : activities.slice(0, INITIAL_COUNT)
+  const hasMore = activities.length > INITIAL_COUNT
+
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true)
+    // Simulate a refresh by re-fetching dashboard data via a custom event
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    window.dispatchEvent(new CustomEvent("refresh-dashboard"))
+    setIsRefreshing(false)
+    toast.success("Activity feed refreshed!")
+  }, [])
+
   if (activities.length === 0) {
     return (
       <motion.div variants={itemVariants}>
-        <Card className="gap-4">
+        <Card className="gap-4 glow-card">
           <CardHeader>
-            <CardTitle className="text-base">Recent Activity</CardTitle>
+            <CardTitle className="text-base flex items-center gap-2">
+              Recent Activity
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+            </CardTitle>
             <CardDescription className="mt-1">Your latest actions and updates</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <Clock className="h-8 w-8 text-muted-foreground/40 mb-3 empty-float" />
-              <p className="text-sm text-muted-foreground">No recent activity</p>
+            <div className="relative flex flex-col items-center justify-center py-12 text-center">
+              <div className="empty-state-glow">
+                <div className="flex items-center justify-center h-16 w-16 rounded-2xl bg-muted/50 mb-4 empty-float">
+                  <Activity className="h-8 w-8 text-muted-foreground/40" />
+                </div>
+              </div>
+              <p className="text-sm font-medium text-muted-foreground">No recent activity</p>
+              <p className="text-xs text-muted-foreground/60 mt-1">
+                Start by creating orders, posts, or connecting pages
+              </p>
+              {/* Decorative sparkle particles */}
+              <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+                {[...Array(4)].map((_, i) => (
+                  <div
+                    key={i}
+                    className="absolute w-1.5 h-1.5 rounded-full bg-emerald-500/20 sparkle-float"
+                    style={{
+                      left: `${20 + i * 20}%`,
+                      top: `${15 + (i % 3) * 25}%`,
+                      animationDelay: `${i * 0.5}s`,
+                      animationDuration: `${3 + i * 0.5}s`,
+                    }}
+                  />
+                ))}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -693,35 +740,53 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
 
   return (
     <motion.div variants={itemVariants}>
-      <Card className="gap-4">
+      <Card className="gap-4 glow-card">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-base">Recent Activity</CardTitle>
+              <CardTitle className="text-base flex items-center gap-2">
+                Recent Activity
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+              </CardTitle>
               <CardDescription className="mt-1">
                 Your latest actions and updates
               </CardDescription>
             </div>
-            <Badge variant="secondary" className="text-[10px] font-normal">
-              {activities.length} events
-            </Badge>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs text-muted-foreground hover:text-emerald-400 h-7"
-              onClick={() => toast.info("Full activity log coming soon!")}
-            >
-              View All
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <motion.button
+                className="p-1.5 rounded-lg hover:bg-muted/50 transition-colors"
+                onClick={handleRefresh}
+                title="Refresh activity feed"
+                whileTap={{ scale: 0.9 }}
+              >
+                <motion.div
+                  animate={isRefreshing ? { rotate: 360 } : { rotate: 0 }}
+                  transition={isRefreshing ? { duration: 0.8, repeat: Infinity, ease: "linear" } : { duration: 0 }}
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-muted-foreground hover:text-emerald-400 transition-colors" />
+                </motion.div>
+              </motion.button>
+              <Badge variant="secondary" className="text-[10px] font-normal badge-animate">
+                {activities.length} events
+              </Badge>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
           <div className="space-y-1 max-h-80 overflow-y-auto pr-1 custom-scrollbar">
-            {activities.map((activity, index) => {
+            {displayedActivities.map((activity, index) => {
               const Icon = activityIcon(activity.type)
               const colorClass = activityColor(activity.type)
               return (
-                <div key={`${activity.type}-${activity.time}-${index}`}>
+                <motion.div
+                  key={`${activity.type}-${activity.time}-${index}`}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.03, duration: 0.2 }}
+                >
                   <div className="flex items-start gap-3 py-2.5 group">
                     <div
                       className={`flex items-center justify-center h-8 w-8 rounded-lg shrink-0 mt-0.5 transition-transform group-hover:scale-110 ${colorClass}`}
@@ -738,11 +803,38 @@ function ActivityFeed({ activities }: ActivityFeedProps) {
                       </p>
                     </div>
                   </div>
-                  {index < activities.length - 1 && <Separator />}
-                </div>
+                  {index < displayedActivities.length - 1 && <Separator />}
+                </motion.div>
               )
             })}
           </div>
+          {hasMore && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.3 }}
+              className="mt-3 pt-2 border-t border-border/50"
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full text-xs text-muted-foreground hover:text-emerald-400 h-8"
+                onClick={() => setShowAll(!showAll)}
+              >
+                {showAll ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5 mr-1" />
+                    Show Less
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5 mr-1" />
+                    Show {activities.length - INITIAL_COUNT} More
+                  </>
+                )}
+              </Button>
+            </motion.div>
+          )}
         </CardContent>
       </Card>
     </motion.div>

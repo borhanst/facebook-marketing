@@ -321,7 +321,7 @@ function SettingsOverviewBanner({
             <Settings className="h-4.5 w-4.5" />
             <span className="text-xs font-medium tracking-wide uppercase">Configuration</span>
           </div>
-          <h2 className="text-lg md:text-xl font-bold text-white flex items-center gap-2">
+          <h2 className="text-lg md:text-xl font-bold text-white flex items-center gap-2 text-shadow-glow">
             <ShieldCheck className="h-5 w-5" />
             {businessName}
           </h2>

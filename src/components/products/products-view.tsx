@@ -25,6 +25,8 @@ import {
   Copy,
   Minus,
   Warehouse,
+  Tags,
+  BarChart3,
 } from "lucide-react"
 import {
   Card,
@@ -461,6 +463,186 @@ function ProductDialog({
     </Dialog>
   )
 }
+
+// ── Category Filter Chips ──────────────────────────────────
+
+const CATEGORY_COLORS = [
+  "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  "bg-sky-500/15 text-sky-400 border-sky-500/30",
+  "bg-violet-500/15 text-violet-400 border-violet-500/30",
+  "bg-amber-500/15 text-amber-400 border-amber-500/30",
+  "bg-rose-500/15 text-rose-400 border-rose-500/30",
+  "bg-teal-500/15 text-teal-400 border-teal-500/30",
+  "bg-orange-500/15 text-orange-400 border-orange-500/30",
+  "bg-pink-500/15 text-pink-400 border-pink-500/30",
+]
+
+const CATEGORY_ACTIVE_COLORS = [
+  "bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-500/30",
+  "bg-sky-600 text-white border-sky-600 shadow-sm shadow-sky-500/30",
+  "bg-violet-600 text-white border-violet-600 shadow-sm shadow-violet-500/30",
+  "bg-amber-600 text-white border-amber-600 shadow-sm shadow-amber-500/30",
+  "bg-rose-600 text-white border-rose-600 shadow-sm shadow-rose-500/30",
+  "bg-teal-600 text-white border-teal-600 shadow-sm shadow-teal-500/30",
+  "bg-orange-600 text-white border-orange-600 shadow-sm shadow-orange-500/30",
+  "bg-pink-600 text-white border-pink-600 shadow-sm shadow-pink-500/30",
+]
+
+function CategoryChips({
+  categories,
+  categoryFilter,
+  setCategoryFilter,
+  products,
+}: {
+  categories: string[]
+  categoryFilter: string
+  setCategoryFilter: (c: string) => void
+  products: Array<{ category: string | null }>
+}) {
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    products.forEach((p) => {
+      if (p.category && p.category.trim()) {
+        const cat = p.category.trim()
+        counts[cat] = (counts[cat] || 0) + 1
+      }
+    })
+    return counts
+  }, [products])
+
+  if (categories.length === 0) return null
+
+  return (
+    <motion.div
+      variants={itemVariants}
+      className="flex flex-wrap gap-2"
+    >
+      {categories.map((cat, index) => {
+        const isActive = categoryFilter === cat
+        const colorIndex = index % CATEGORY_COLORS.length
+        return (
+          <motion.button
+            key={cat}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: index * 0.04, duration: 0.2 }}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() =>
+              setCategoryFilter(isActive ? "all" : cat)
+            }
+            className={`
+              inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium
+              border transition-all duration-200 cursor-pointer
+              ${isActive
+                ? CATEGORY_ACTIVE_COLORS[colorIndex]
+                : CATEGORY_COLORS[colorIndex] + " hover:scale-105"
+              }
+            `}
+          >
+            {cat}
+            <span
+              className={`
+                inline-flex items-center justify-center h-4 min-w-[16px] px-1 rounded-full text-[10px] font-bold
+                ${isActive ? "bg-white/20 text-white" : "bg-foreground/10 text-foreground/60"}
+              `}
+            >
+              {categoryCounts[cat] || 0}
+            </span>
+          </motion.button>
+        )
+      })}
+    </motion.div>
+  )
+}
+
+// ── Category Breakdown Bar ────────────────────────────────
+
+function CategoryBreakdown({
+  products,
+  categories,
+}: {
+  products: Array<{ category: string | null }>
+  categories: string[]
+}) {
+  const categoryData = useMemo(() => {
+    const counts: Record<string, number> = {}
+    products.forEach((p) => {
+      if (p.category && p.category.trim()) {
+        const cat = p.category.trim()
+        counts[cat] = (counts[cat] || 0) + 1
+      }
+    })
+    const total = Object.values(counts).reduce((a, b) => a + b, 0)
+    return categories
+      .map((cat) => ({
+        name: cat,
+        count: counts[cat] || 0,
+        percentage: total > 0 ? ((counts[cat] || 0) / total) * 100 : 0,
+      }))
+      .sort((a, b) => b.count - a.count)
+  }, [products, categories])
+
+  if (categories.length === 0) return null
+
+  const barColors = [
+    "bg-emerald-500",
+    "bg-sky-500",
+    "bg-violet-500",
+    "bg-amber-500",
+    "bg-rose-500",
+    "bg-teal-500",
+    "bg-orange-500",
+    "bg-pink-500",
+  ]
+
+  return (
+    <motion.div variants={itemVariants}>
+      <Card className="glow-card">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-emerald-400" />
+            Products by Category
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {/* Combined horizontal bar */}
+          <div className="flex h-3 rounded-full overflow-hidden bg-muted/50">
+            {categoryData.map((cat, index) => (
+              <motion.div
+                key={cat.name}
+                className={`${barColors[index % barColors.length]} relative group/bar`}
+                initial={{ width: 0 }}
+                animate={{ width: `${cat.percentage}%` }}
+                transition={{ duration: 0.8, delay: index * 0.1, ease: "easeOut" }}
+                style={{ minWidth: cat.count > 0 ? "4px" : "0px" }}
+              >
+                {/* Tooltip on hover */}
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 rounded-md bg-popover border border-border shadow-lg text-[10px] whitespace-nowrap opacity-0 group-hover/bar:opacity-100 transition-opacity pointer-events-none z-10">
+                  {cat.name}: {cat.count} ({Math.round(cat.percentage)}%)
+                </div>
+              </motion.div>
+            ))}
+          </div>
+          {/* Legend */}
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {categoryData.map((cat, index) => (
+              <div key={cat.name} className="flex items-center gap-1.5 text-xs">
+                <div
+                  className={`h-2.5 w-2.5 rounded-sm ${barColors[index % barColors.length]}`}
+                />
+                <span className="text-muted-foreground">{cat.name}</span>
+                <span className="font-semibold text-foreground">{cat.count}</span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+// ── Filter Bar ────────────────────────────────────────────
 
 interface FilterBarProps {
   searchQuery: string
@@ -1525,8 +1707,26 @@ export function ProductsView() {
         />
       )}
 
+      {/* Category Filter Chips */}
+      {!hasNoProducts && categories.length > 0 && (
+        <CategoryChips
+          categories={categories}
+          categoryFilter={categoryFilter}
+          setCategoryFilter={setCategoryFilter}
+          products={products}
+        />
+      )}
+
       {/* Product Quick Stats */}
       {!hasNoProducts && <ProductQuickStats products={products} />}
+
+      {/* Category Breakdown */}
+      {!hasNoProducts && categories.length > 1 && (
+        <CategoryBreakdown
+          products={products}
+          categories={categories}
+        />
+      )}
 
       {/* Empty State */}
       {hasNoProducts && <EmptyState onAdd={handleOpenAdd} />}

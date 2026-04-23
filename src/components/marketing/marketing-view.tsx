@@ -207,7 +207,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
       variants={itemVariants}
       className="flex flex-col items-center justify-center py-16 md:py-24"
     >
-      <div className="relative mb-8">
+      <div className="relative mb-8 empty-state-glow">
         <div className="flex items-center justify-center h-24 w-24 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 empty-float">
           <Target className="h-10 w-10 text-emerald-400" />
         </div>
@@ -250,7 +250,7 @@ function PlanCard({ plan, onPreview, onArchive, onDelete }: PlanCardProps) {
 
   return (
     <motion.div variants={itemVariants}>
-      <Card className="gap-4 group hover:border-emerald-500/20 transition-colors duration-300 overflow-hidden relative h-full flex flex-col card-lift">
+      <Card className={`gap-4 group hover:border-emerald-500/20 transition-colors duration-300 overflow-hidden relative h-full flex flex-col card-lift${plan.status === "active" || plan.status === "completed" ? " gradient-border" : ""}`}>
         {/* Status indicator stripe */}
         {plan.status === "active" && (
           <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
@@ -805,7 +805,7 @@ export function MarketingView() {
               <Target className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Marketing Plans</h1>
+              <h1 className="text-xl font-bold tracking-tight text-gradient-emerald">Marketing Plans</h1>
               <p className="text-sm text-muted-foreground">
                 AI-powered marketing strategies for your business
               </p>
@@ -856,7 +856,7 @@ export function MarketingView() {
             <Target className="h-5 w-5 text-emerald-400" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Marketing Plans</h1>
+            <h1 className="text-xl font-bold tracking-tight text-gradient-emerald">Marketing Plans</h1>
             <p className="text-sm text-muted-foreground">
               AI-powered marketing strategies for your business
             </p>
@@ -870,6 +870,38 @@ export function MarketingView() {
           <Plus className="h-4 w-4" />
           Create Plan
         </Button>
+      </motion.div>
+
+      {/* Welcome Banner */}
+      <motion.div variants={itemVariants}>
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-violet-600 via-violet-700 to-emerald-700 p-6 md:p-8">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-violet-500/20 blur-2xl" />
+          <div className="absolute -left-6 -bottom-6 h-32 w-32 rounded-full bg-emerald-400/15 blur-xl" />
+          <div className="absolute right-1/4 top-1/3 h-20 w-20 rounded-full bg-emerald-500/10 blur-lg" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <span
+              key={i}
+              className="absolute h-1.5 w-1.5 rounded-full bg-white/50 pointer-events-none"
+              style={{
+                top: `${15 + (i * 13) % 70}%`,
+                left: `${8 + (i * 17) % 85}%`,
+                animation: `sparkle-float 3s ease-in-out ${i * 0.5}s infinite`,
+              }}
+            />
+          ))}
+          <div className="relative z-10 flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-violet-200">
+              <Sparkles className="h-5 w-5" />
+              <span className="text-sm font-medium">Marketing Center</span>
+            </div>
+            <h2 className="text-2xl md:text-3xl font-bold text-white text-shadow-glow">
+              Grow Your Business with AI
+            </h2>
+            <p className="text-violet-200/90 text-sm font-medium">
+              Create data-driven marketing strategies. Define objectives, target your audience, and let AI craft a comprehensive campaign plan tailored to your goals.
+            </p>
+          </div>
+        </div>
       </motion.div>
 
       {/* Summary stats bar */}

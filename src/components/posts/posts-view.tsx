@@ -403,7 +403,7 @@ function PostCard({ post, onEdit, onDelete, onCopy, onPublish }: PostCardProps) 
 
   return (
     <motion.div variants={cardHover} initial="rest" whileHover="hover">
-      <Card className="gap-4 group hover:border-amber-500/20 transition-colors duration-300 overflow-hidden relative">
+      <Card className="gap-4 group hover:border-amber-500/20 transition-colors duration-300 overflow-hidden relative card-lift">
         {/* Status indicator stripe */}
         {post.status === "published" && (
           <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
@@ -440,7 +440,7 @@ function PostCard({ post, onEdit, onDelete, onCopy, onPublish }: PostCardProps) 
               {/* Status badge */}
               <Badge
                 variant="outline"
-                className={`text-[10px] font-medium gap-1 ${statusConf.className}`}
+                className={`text-[10px] font-medium gap-1 badge-animate ${statusConf.className}`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -640,7 +640,7 @@ function GeneratePanel({
 
   return (
     <motion.div variants={itemVariants}>
-      <Card className="gap-0 overflow-hidden border-amber-500/20">
+      <Card className="gap-0 overflow-hidden border-amber-500/20 glow-card">
         {/* Header bar */}
         <button
           onClick={onToggle}
@@ -782,7 +782,7 @@ function GeneratePanel({
                 <Button
                   onClick={onGenerate}
                   disabled={generating || !formData.productId}
-                  className="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white gap-2 shadow-lg shadow-amber-500/20 h-10"
+                  className={`w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white gap-2 shadow-lg shadow-amber-500/20 h-10${generating ? " shimmer" : ""}`}
                 >
                   {generating ? (
                     <>
@@ -1356,6 +1356,38 @@ export function PostsView() {
         </Button>
       </motion.div>
 
+      {/* ── Creative Banner ──────────────────────────────────── */}
+      <motion.div variants={itemVariants}>
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-600 via-sky-700 to-emerald-700 p-6 md:p-8">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-sky-500/20 blur-2xl" />
+          <div className="absolute -left-6 -bottom-6 h-32 w-32 rounded-full bg-emerald-400/15 blur-xl" />
+          <div className="absolute right-1/4 top-1/3 h-20 w-20 rounded-full bg-emerald-500/10 blur-lg" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <span
+              key={i}
+              className="absolute h-1.5 w-1.5 rounded-full bg-white/50 pointer-events-none"
+              style={{
+                top: `${12 + (i * 15) % 72}%`,
+                left: `${10 + (i * 14) % 80}%`,
+                animation: `sparkle-float 3s ease-in-out ${i * 0.4}s infinite`,
+              }}
+            />
+          ))}
+          <div className="relative z-10 flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-sky-200">
+              <Sparkles className="h-5 w-5" />
+              <span className="text-sm font-medium">AI Content Studio</span>
+            </div>
+            <h2 className="text-2xl md:text-3xl font-bold text-white text-shadow-glow">
+              Create Engaging Facebook Posts
+            </h2>
+            <p className="text-sky-200/90 text-sm font-medium">
+              Generate AI-powered content for your audience. Choose a product, pick a style, and let AI craft the perfect post in seconds.
+            </p>
+          </div>
+        </div>
+      </motion.div>
+
       {/* ── Generate Post Panel ─────────────────────────────── */}
       <div ref={generatePanelRef}>
         <GeneratePanel
@@ -1381,7 +1413,7 @@ export function PostsView() {
             className="w-full flex items-center justify-between px-6 py-4 hover:bg-muted/30 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-gradient-to-br from-sky-500/15 to-blue-500/10 border border-sky-500/20">
+              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-gradient-to-br from-sky-500/15 to-blue-500/10 border border-sky-500/20 icon-glow">
                 <FileText className="h-4.5 w-4.5 text-sky-400" />
               </div>
               <div className="text-left">
@@ -1421,7 +1453,7 @@ export function PostsView() {
                           variants={itemVariants}
                           whileHover={{ scale: 1.02, transition: { duration: 0.2 } }}
                         >
-                          <Card className="gap-0 p-4 h-full flex flex-col hover:border-sky-500/20 transition-colors">
+                          <Card className="gap-0 p-4 h-full flex flex-col hover:border-sky-500/20 transition-colors card-lift">
                             <div className="flex items-center gap-2.5 mb-2.5">
                               <span className="text-lg">{template.emoji}</span>
                               <div className="flex items-center justify-center h-7 w-7 rounded-md bg-sky-500/10">
