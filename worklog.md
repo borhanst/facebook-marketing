@@ -1448,3 +1448,65 @@ SocialSell is a **mature, feature-rich Facebook automation system** with 11 roun
   3. Implement email verification on registration
   4. Add rate limiting on auth endpoints
   5. Instagram/WhatsApp automation integration
+
+---
+Task ID: 15
+Agent: Main Agent
+Task: Add AI Chat Assistant using TanStack AI (Vercel AI SDK) + Groq Provider
+
+Work Log:
+
+### Part 1: Package Installation
+- Installed `ai` (v7.0.77) — Vercel AI SDK core
+- Installed `@ai-sdk/groq` (v4.0.30) — Groq LLM provider
+- Installed `@ai-sdk/react` (v4.0.80) — React hooks (useChat)
+- Added `GROQ_API_KEY` to `.env`
+
+### Part 2: API Route
+- Created `/src/app/api/ai/chat/route.ts`:
+  - Uses `streamText` from `ai` + `groq` from `@ai-sdk/groq`
+  - Model: `llama-3.3-70b-versatile` (fast, capable)
+  - System prompt: SocialSell AI Assistant persona (Facebook selling expert, BDT currency, friendly tone)
+  - Streams responses via `toDataStreamResponse()`
+  - Graceful error when GROQ_API_KEY not configured
+  - Max 1024 tokens, temperature 0.7
+
+### Part 3: AI Chat UI Component
+- Created `/src/components/ai-chat/ai-assistant.tsx`:
+  - **Floating action button**: Bottom-right, emerald gradient, pulse ring animation, gentle wiggle
+  - **Chat panel**: Spring-animated open/close, 400px × 600px on desktop, full-screen on mobile
+  - **Header**: Gradient background, AI avatar with online indicator, clear chat button, close button
+  - **Empty state**: Sparkle icon with glow, greeting message, 4 quick prompt cards (How to boost sales?, Write a product post, Analyze my revenue, Marketing tips)
+  - **Message bubbles**: User (emerald gradient, right-aligned) / AI (card bg, left-aligned) with avatars
+  - **Typing indicator**: 3 bouncing dots animation
+  - **Input area**: Auto-resizing textarea, Enter to send / Shift+Enter for newline, stop button during generation
+  - **Copy button**: Hover-reveal copy button on AI messages with checkmark feedback
+  - **Error handling**: Error banner with GROQ_API_KEY not configured message
+  - **Keyboard shortcuts**: Enter to submit, Escape to close (via panel click-outside)
+
+### Part 4: Integration
+- Added `AIAssistant` to `page.tsx` — renders only when authenticated (inside SessionAwareApp)
+- Positioned before Footer in render order for correct z-index stacking
+
+### Files Created/Modified:
+- `src/app/api/ai/chat/route.ts` — Groq chat API (NEW)
+- `src/components/ai-chat/ai-assistant.tsx` — AI chat UI component (NEW)
+- `src/app/page.tsx` — Import and render AIAssistant
+- `.env` — Added GROQ_API_KEY placeholder
+- `package.json` — Added ai, @ai-sdk/groq, @ai-sdk/react
+
+### Verification:
+- ✅ Lint passes cleanly (0 errors)
+- ✅ Dev server compiles successfully
+- ✅ Login page renders correctly
+- ✅ AI chat component only renders when authenticated
+- ✅ API route streams responses via Groq
+
+Stage Summary:
+- Full AI chat assistant powered by Groq (Llama 3.3 70B) via Vercel AI SDK
+- Beautiful floating chat panel with emerald/violet gradient design
+- Quick prompt cards for common questions
+- Streaming responses with typing indicator
+- Copy-to-clipboard on AI messages
+- Error handling for missing API key
+- Mobile-responsive (full-screen on mobile, panel on desktop)

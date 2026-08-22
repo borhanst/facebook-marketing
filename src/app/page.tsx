@@ -41,6 +41,7 @@ import { Header } from "@/components/header"
 import { CommandPalette } from "@/components/command-palette"
 import { MobileBottomNav } from "@/components/mobile-bottom-nav"
 import { LoginPage } from "@/components/auth/login-page"
+import { AIAssistant } from "@/components/ai-chat/ai-assistant"
 
 const pageVariants = {
   initial: { opacity: 0, y: 8 },
@@ -243,6 +244,7 @@ function SessionAwareApp() {
   return (
     <>
       <AuthenticatedApp />
+      <AIAssistant />
       <Footer />
       <MobileBottomNav />
       <BackToTopButton />
