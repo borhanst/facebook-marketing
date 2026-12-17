@@ -1,6 +1,7 @@
 "use client"
 
 import { useNavStore, type NavItem } from "@/stores/use-nav-store"
+import { useSession } from "next-auth/react"
 import {
   LayoutDashboard,
   Facebook,
@@ -63,6 +64,10 @@ const navItemVariants = {
 
 export function AppSidebar() {
   const { activeNav, setActiveNav } = useNavStore()
+  const { data: session } = useSession()
+  const displayName = session?.user?.name || session?.user?.email?.split("@")[0] || "User"
+  const displayEmail = session?.user?.email || ""
+  const initial = displayName.charAt(0).toUpperCase()
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border/50">
@@ -197,11 +202,11 @@ export function AppSidebar() {
       <SidebarFooter className="p-3 group-data-[collapsible=icon]:p-2">
         <div className="flex items-center gap-3 px-3 py-3 rounded-xl glass-card group-data-[collapsible=icon]:hidden relative z-10 hover:bg-background/10 transition-colors duration-200">
           <div className="h-9 w-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white shadow-md shadow-violet-500/20 ring-2 ring-background/20">
-            U
+            {initial}
           </div>
           <div className="flex flex-col flex-1 min-w-0">
-            <span className="text-xs font-semibold text-foreground truncate">Admin User</span>
-            <span className="text-[10px] text-muted-foreground truncate">admin@socialsell.com</span>
+            <span className="text-xs font-semibold text-foreground truncate">{displayName}</span>
+            <span className="text-[10px] text-muted-foreground truncate">{displayEmail}</span>
           </div>
           <div className="flex items-center justify-center h-2 w-2 rounded-full bg-emerald-500 shrink-0">
             <span className="absolute h-2 w-2 rounded-full bg-emerald-500 animate-ping opacity-30" />
@@ -210,7 +215,7 @@ export function AppSidebar() {
         {/* Collapsed footer: just avatar */}
         <div className="hidden group-data-[collapsible=icon]:flex justify-center">
           <div className="h-8 w-8 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
-            U
+            {initial}
           </div>
         </div>
       </SidebarFooter>

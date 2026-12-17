@@ -44,6 +44,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name,
           image: user.image,
+          role: user.role,
         }
       },
     }),
@@ -57,41 +58,58 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async signIn({ user, account }) {
       if (account?.provider === "facebook") {
-        // Upsert user from Facebook login
-        const existingUser = await db.user.findUnique({
-          where: { email: user.email! },
+        const providerId = account.providerAccountId
+        // Facebook may not return an email; fall back to a stable placeholder
+        // so the unique email column still holds a value.
+        const email = user.email || `fb-${providerId}@users.noreply.local`
+
+        const existingUser = await db.user.findFirst({
+          where: { OR: [{ providerId }, { email }] },
         })
 
         if (!existingUser) {
-          // Create new user from Facebook
           await db.user.create({
             data: {
-              email: user.email!,
+              email,
               name: user.name,
               image: user.image,
               provider: "facebook",
-              providerId: account.providerAccountId,
+              providerId,
             },
           })
-        } else if (existingUser.provider !== "facebook") {
-          // Link Facebook to existing account
+        } else {
           await db.user.update({
             where: { id: existingUser.id },
             data: {
+              providerId,
               image: user.image || existingUser.image,
-              providerId: account.providerAccountId,
             },
           })
         }
       }
       return true
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
         token.id = user.id
-        token.email = user.email
-        token.name = user.name
-        token.picture = user.image
+        token.email = user.email ?? undefined
+        token.name = user.name ?? undefined
+        token.picture = user.image ?? undefined
+        token.role = user.role ?? "user"
+      }
+      // OAuth sign-ins don't carry our database id on `user`; resolve it from
+      // the provider account so the session always maps to a real user row.
+      if (account?.provider === "facebook" && account.providerAccountId) {
+        const dbUser = await db.user.findFirst({
+          where: { providerId: account.providerAccountId },
+        })
+        if (dbUser) {
+          token.id = dbUser.id
+          token.email = dbUser.email
+          token.name = dbUser.name ?? undefined
+          token.picture = dbUser.image ?? undefined
+          token.role = dbUser.role
+        }
       }
       return token
     },
@@ -101,6 +119,7 @@ export const authOptions: NextAuthOptions = {
         session.user.email = token.email as string
         session.user.name = token.name as string
         session.user.image = token.picture as string
+        session.user.role = token.role ?? "user"
       }
       return session
     },
@@ -114,5 +133,5 @@ export const authOptions: NextAuthOptions = {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
-  secret: process.env.NEXTAUTH_SECRET || "socialsell-default-secret-change-in-production",
+  secret: process.env.NEXTAUTH_SECRET,
 }

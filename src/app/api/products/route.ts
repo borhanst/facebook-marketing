@@ -1,89 +1,88 @@
 import { db } from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { getCurrentUser } from '@/lib/session'
+import { isNotFoundError, notFound, parseWith, serverError, unauthorized } from '@/lib/api'
+
+const productInput = z.object({
+  name: z.string().trim().min(1).max(200),
+  description: z.string().max(5000).nullish(),
+  price: z.coerce.number().min(0),
+  currency: z.string().trim().min(1).max(8).optional(),
+  category: z.string().max(100).nullish(),
+  imageUrl: z.string().max(2000).nullish(),
+  stockQuantity: z.coerce.number().int().min(0).optional(),
+  isActive: z.boolean().optional(),
+})
+
+const productUpdate = productInput.partial()
 
 export async function GET() {
   try {
-    const user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      return NextResponse.json([])
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
+
     const products = await db.product.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: 'desc' },
     })
     return NextResponse.json(products)
   } catch (error) {
-    console.error('Products GET error:', error)
-    return NextResponse.json({ error: 'Failed to fetch products' }, { status: 500 })
+    return serverError('Products GET', error)
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { name, description, price, currency, category, imageUrl, stockQuantity } = body
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    if (!name || price === undefined) {
-      return NextResponse.json({ error: 'Product name and price are required' }, { status: 400 })
-    }
-
-    let user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      user = await db.user.create({ data: { email: 'admin@socialsell.com', name: 'Admin User' } })
-    }
+    const parsed = parseWith(productInput, await request.json())
+    if (!parsed.success) return parsed.response
 
     const product = await db.product.create({
-      data: {
-        userId: user.id,
-        name,
-        description,
-        price: parseFloat(price),
-        currency: currency || 'BDT',
-        category,
-        imageUrl,
-        stockQuantity: stockQuantity || 0,
-      },
+      data: { ...parsed.data, userId: user.id },
     })
-
     return NextResponse.json(product, { status: 201 })
   } catch (error) {
-    console.error('Products POST error:', error)
-    return NextResponse.json({ error: 'Failed to create product' }, { status: 500 })
+    return serverError('Products POST', error)
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    const body = await request.json()
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const parsed = parseWith(productUpdate, await request.json())
+    if (!parsed.success) return parsed.response
+
     const product = await db.product.update({
-      where: { id },
-      data: body,
+      where: { id, userId: user.id },
+      data: parsed.data,
     })
     return NextResponse.json(product)
   } catch (error) {
-    console.error('Products PATCH error:', error)
-    return NextResponse.json({ error: 'Failed to update product' }, { status: 500 })
+    if (isNotFoundError(error)) return notFound('Product')
+    return serverError('Products PATCH', error)
   }
 }
 
 export async function DELETE(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    await db.product.delete({ where: { id } })
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const result = await db.product.deleteMany({ where: { id, userId: user.id } })
+    if (result.count === 0) return notFound('Product')
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Products DELETE error:', error)
-    return NextResponse.json({ error: 'Failed to delete product' }, { status: 500 })
+    return serverError('Products DELETE', error)
   }
 }

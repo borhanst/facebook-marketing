@@ -1,12 +1,29 @@
 import { db } from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { getCurrentUser } from '@/lib/session'
+import { notFound, parseWith, serverError, unauthorized } from '@/lib/api'
+
+const revenueInput = z.object({
+  amount: z.coerce.number().positive(),
+  source: z.string().max(100).optional(),
+  method: z.string().max(100).nullish(),
+  note: z.string().max(2000).nullish(),
+  orderId: z.string().optional().nullable(),
+})
+
+const revenueUpdate = z.object({
+  amount: z.coerce.number().positive().optional(),
+  source: z.string().max(100).optional(),
+  method: z.string().max(100).nullish(),
+  note: z.string().max(2000).nullish(),
+})
 
 export async function GET() {
   try {
-    const user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      return NextResponse.json([])
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
+
     const revenues = await db.revenue.findMany({
       where: { userId: user.id },
       include: { order: true },
@@ -14,76 +31,78 @@ export async function GET() {
     })
     return NextResponse.json(revenues)
   } catch (error) {
-    console.error('Revenue GET error:', error)
-    return NextResponse.json({ error: 'Failed to fetch revenue data' }, { status: 500 })
+    return serverError('Revenue GET', error)
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { amount, source, method, note, orderId } = body
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    if (!amount) {
-      return NextResponse.json({ error: 'Amount is required' }, { status: 400 })
-    }
+    const parsed = parseWith(revenueInput, await request.json())
+    if (!parsed.success) return parsed.response
+    const body = parsed.data
 
-    let user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      user = await db.user.create({ data: { email: 'admin@socialsell.com', name: 'Admin User' } })
+    if (body.orderId) {
+      const order = await db.order.findFirst({ where: { id: body.orderId, userId: user.id } })
+      if (!order) return notFound('Order')
     }
 
     const revenue = await db.revenue.create({
       data: {
         userId: user.id,
-        orderId,
-        amount: parseFloat(amount),
+        orderId: body.orderId ?? null,
+        amount: body.amount,
         currency: 'BDT',
-        source: source || 'Cash',
-        method,
-        note,
+        source: body.source || 'Cash',
+        method: body.method ?? null,
+        note: body.note ?? null,
       },
     })
 
     return NextResponse.json(revenue, { status: 201 })
   } catch (error) {
-    console.error('Revenue POST error:', error)
-    return NextResponse.json({ error: 'Failed to add revenue' }, { status: 500 })
+    return serverError('Revenue POST', error)
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    const body = await request.json()
-    const revenue = await db.revenue.update({
-      where: { id },
-      data: body,
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const parsed = parseWith(revenueUpdate, await request.json())
+    if (!parsed.success) return parsed.response
+
+    const result = await db.revenue.updateMany({
+      where: { id, userId: user.id },
+      data: parsed.data,
     })
+    if (result.count === 0) return notFound('Revenue entry')
+
+    const revenue = await db.revenue.findFirst({ where: { id, userId: user.id } })
     return NextResponse.json(revenue)
   } catch (error) {
-    console.error('Revenue PATCH error:', error)
-    return NextResponse.json({ error: 'Failed to update revenue' }, { status: 500 })
+    return serverError('Revenue PATCH', error)
   }
 }
 
 export async function DELETE(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    await db.revenue.delete({ where: { id } })
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const result = await db.revenue.deleteMany({ where: { id, userId: user.id } })
+    if (result.count === 0) return notFound('Revenue entry')
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Revenue DELETE error:', error)
-    return NextResponse.json({ error: 'Failed to delete revenue' }, { status: 500 })
+    return serverError('Revenue DELETE', error)
   }
 }

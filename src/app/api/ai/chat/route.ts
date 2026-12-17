@@ -1,5 +1,7 @@
-import { streamText } from "ai"
+import { streamText, convertToModelMessages } from "ai"
 import { groq } from "@ai-sdk/groq"
+import { getCurrentUser } from "@/lib/session"
+import { unauthorized } from "@/lib/api"
 
 const SYSTEM_PROMPT = `You are SocialSell AI Assistant, a helpful and knowledgeable assistant for the SocialSell Facebook automation platform. You help users with:
 
@@ -18,6 +20,9 @@ Keep responses focused and actionable. If you don't know something specific abou
 `
 
 export async function POST(req: Request) {
+  const user = await getCurrentUser()
+  if (!user) return unauthorized()
+
   const { messages } = await req.json()
 
   const apiKey = process.env.GROQ_API_KEY
@@ -31,10 +36,10 @@ export async function POST(req: Request) {
   const result = streamText({
     model: groq("llama-3.3-70b-versatile"),
     system: SYSTEM_PROMPT,
-    messages,
-    maxTokens: 1024,
+    messages: await convertToModelMessages(messages),
+    maxOutputTokens: 1024,
     temperature: 0.7,
   })
 
-  return result.toDataStreamResponse()
+  return result.toUIMessageStreamResponse()
 }

@@ -1,21 +1,41 @@
 import { db } from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import ZAI from 'z-ai-web-dev-sdk'
+import { getCurrentUser } from '@/lib/session'
+import { notFound, parseWith, serverError, unauthorized } from '@/lib/api'
+
+const marketingInput = z.object({
+  generate: z.boolean().optional(),
+  title: z.string().trim().min(1).max(300),
+  objective: z.string().max(2000).optional(),
+  targetAudience: z.string().max(500).optional(),
+  budget: z.string().max(100).optional(),
+  duration: z.string().max(100).optional(),
+})
+
+const marketingUpdate = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  objective: z.string().max(2000).nullable().optional(),
+  content: z.string().max(50000).optional(),
+  targetAudience: z.string().max(500).nullable().optional(),
+  budget: z.string().max(100).nullable().optional(),
+  duration: z.string().max(100).nullable().optional(),
+  status: z.string().max(50).optional(),
+})
 
 export async function GET() {
   try {
-    const user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      return NextResponse.json([])
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
+
     const plans = await db.marketingPlan.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: 'desc' },
     })
     return NextResponse.json(plans)
   } catch (error) {
-    console.error('Marketing GET error:', error)
-    return NextResponse.json({ error: 'Failed to fetch marketing plans' }, { status: 500 })
+    return serverError('Marketing GET', error)
   }
 }
 
@@ -57,78 +77,80 @@ Use Markdown formatting with headers, bullet points, and tables where appropriat
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { generate, title, objective, targetAudience, budget, duration } = body
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    let user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      user = await db.user.create({ data: { email: 'admin@socialsell.com', name: 'Admin User' } })
+    const parsed = parseWith(marketingInput, await request.json())
+    if (!parsed.success) return parsed.response
+    const body = parsed.data
+
+    if (!body.generate) {
+      return NextResponse.json({ error: 'Generate flag is required' }, { status: 400 })
     }
 
-    if (generate) {
-      const aiContent = await generateMarketingPlanWithAI(
-        title,
-        objective || '',
-        targetAudience || '',
-        budget || '',
-        duration || '1 Month'
-      )
+    const aiContent = await generateMarketingPlanWithAI(
+      body.title,
+      body.objective || '',
+      body.targetAudience || '',
+      body.budget || '',
+      body.duration || '1 Month'
+    )
 
-      const plan = await db.marketingPlan.create({
-        data: {
-          userId: user.id,
-          title,
-          objective,
-          content: aiContent,
-          targetAudience,
-          budget,
-          duration,
-          status: 'active',
-        },
-      })
+    const plan = await db.marketingPlan.create({
+      data: {
+        userId: user.id,
+        title: body.title,
+        objective: body.objective,
+        content: aiContent,
+        targetAudience: body.targetAudience,
+        budget: body.budget,
+        duration: body.duration,
+        status: 'active',
+      },
+    })
 
-      return NextResponse.json(plan, { status: 201 })
-    }
-
-    return NextResponse.json({ error: 'Generate flag is required' }, { status: 400 })
+    return NextResponse.json(plan, { status: 201 })
   } catch (error) {
-    console.error('Marketing POST error:', error)
-    return NextResponse.json({ error: 'Failed to create marketing plan' }, { status: 500 })
+    return serverError('Marketing POST', error)
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    const body = await request.json()
-    const plan = await db.marketingPlan.update({
-      where: { id },
-      data: body,
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const parsed = parseWith(marketingUpdate, await request.json())
+    if (!parsed.success) return parsed.response
+
+    const result = await db.marketingPlan.updateMany({
+      where: { id, userId: user.id },
+      data: parsed.data,
     })
+    if (result.count === 0) return notFound('Marketing plan')
+
+    const plan = await db.marketingPlan.findFirst({ where: { id, userId: user.id } })
     return NextResponse.json(plan)
   } catch (error) {
-    console.error('Marketing PATCH error:', error)
-    return NextResponse.json({ error: 'Failed to update marketing plan' }, { status: 500 })
+    return serverError('Marketing PATCH', error)
   }
 }
 
 export async function DELETE(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    await db.marketingPlan.delete({ where: { id } })
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const result = await db.marketingPlan.deleteMany({ where: { id, userId: user.id } })
+    if (result.count === 0) return notFound('Marketing plan')
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Marketing DELETE error:', error)
-    return NextResponse.json({ error: 'Failed to delete marketing plan' }, { status: 500 })
+    return serverError('Marketing DELETE', error)
   }
 }

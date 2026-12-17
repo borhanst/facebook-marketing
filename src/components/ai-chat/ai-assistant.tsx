@@ -1,7 +1,8 @@
 "use client"
 
 import { useChat } from "@ai-sdk/react"
-import { useState, useRef, useEffect, useCallback } from "react"
+import { DefaultChatTransport, type UIMessage } from "ai"
+import { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   MessageSquare,
@@ -27,6 +28,13 @@ const QUICK_PROMPTS = [
   { label: "Analyze my revenue", emoji: "📊" },
   { label: "Marketing tips", emoji: "💡" },
 ]
+
+function getMessageText(message: UIMessage): string {
+  return message.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("")
+}
 
 function MessageBubble({
   message,
@@ -132,20 +140,17 @@ function TypingIndicator() {
 export function AIAssistant() {
   const [isOpen, setIsOpen] = useState(false)
   const [hasError, setHasError] = useState<string | null>(null)
+  const [input, setInput] = useState("")
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  const {
-    messages,
-    input,
-    setInput,
-    handleInputChange,
-    handleSubmit,
-    isLoading,
-    setMessages,
-    stop,
-  } = useChat({
-    api: "/api/ai/chat",
+  const transport = useMemo(
+    () => new DefaultChatTransport({ api: "/api/ai/chat" }),
+    []
+  )
+
+  const { messages, sendMessage, status, setMessages, stop } = useChat({
+    transport,
     onError: (err) => {
       const msg =
         err.message?.includes("GROQ_API_KEY")
@@ -159,6 +164,8 @@ export function AIAssistant() {
       setTimeout(() => inputRef.current?.focus(), 100)
     },
   })
+
+  const isLoading = status === "submitted" || status === "streaming"
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -177,29 +184,19 @@ export function AIAssistant() {
   // Clear error when user starts typing
   const handleInputChangeWrapped = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (hasError) setHasError(null)
-    handleInputChange(e)
+    setInput(e.target.value)
   }
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!input.trim() || isLoading) return
-    handleSubmit(e)
+    sendMessage({ text: input })
+    setInput("")
   }
 
   const handleQuickPrompt = (prompt: string) => {
-    setInput(prompt)
-    // Small delay then submit
-    setTimeout(() => {
-      const fakeEvent = { preventDefault: () => {} } as React.FormEvent
-      setInput(prompt)
-      // Manually trigger submit with the prompt
-      if (prompt.trim()) {
-        const form = inputRef.current?.closest("form")
-        if (form) {
-          form.requestSubmit()
-        }
-      }
-    }, 100)
+    if (isLoading) return
+    sendMessage({ text: prompt })
   }
 
   const handleClear = () => {
@@ -363,7 +360,11 @@ export function AIAssistant() {
                   {messages.map((msg, i) => (
                     <MessageBubble
                       key={msg.id}
-                      message={msg}
+                      message={{
+                        id: msg.id,
+                        role: msg.role,
+                        content: getMessageText(msg),
+                      }}
                       isLatest={i === messages.length - 1}
                     />
                   ))}

@@ -7,6 +7,7 @@ declare module "next-auth" {
       email: string
       name?: string | null
       image?: string | null
+      role?: string
     }
   }
 
@@ -15,6 +16,7 @@ declare module "next-auth" {
     email?: string | null
     name?: string | null
     image?: string | null
+    role?: string
   }
 }
 
@@ -24,5 +26,6 @@ declare module "next-auth/jwt" {
     email?: string
     name?: string
     picture?: string
+    role?: string
   }
 }

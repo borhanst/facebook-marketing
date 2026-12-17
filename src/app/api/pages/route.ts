@@ -1,88 +1,111 @@
 import { db } from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { getCurrentUser } from '@/lib/session'
+import { notFound, parseWith, serverError, unauthorized } from '@/lib/api'
+import { encryptToken } from '@/lib/crypto'
+
+const pageInput = z.object({
+  pageName: z.string().trim().min(1).max(200),
+  pageId: z.string().trim().min(1).max(100),
+  accessToken: z.string().trim().min(1).max(5000),
+  category: z.string().max(100).optional(),
+})
+
+const pageUpdate = z.object({
+  pageName: z.string().trim().min(1).max(200).optional(),
+  category: z.string().max(100).nullable().optional(),
+  isActive: z.boolean().optional(),
+  accessToken: z.string().trim().min(1).max(5000).optional(),
+})
+
+/** Never send the stored Facebook token to the client. */
+function publicPage<T extends { accessToken: string }>(page: T) {
+  const { accessToken: _accessToken, ...rest } = page
+  return rest
+}
 
 export async function GET() {
   try {
-    const user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      return NextResponse.json([])
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
+
     const pages = await db.fbPage.findMany({
       where: { userId: user.id },
       orderBy: { connectedAt: 'desc' },
     })
-    return NextResponse.json(pages)
+    return NextResponse.json(pages.map(publicPage))
   } catch (error) {
-    console.error('Pages GET error:', error)
-    return NextResponse.json({ error: 'Failed to fetch pages' }, { status: 500 })
+    return serverError('Pages GET', error)
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { pageName, pageId, accessToken, category } = body
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    if (!pageName || !pageId || !accessToken) {
-      return NextResponse.json({ error: 'Page name, page ID, and access token are required' }, { status: 400 })
-    }
-
-    let user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      user = await db.user.create({ data: { email: 'admin@socialsell.com', name: 'Admin User' } })
-    }
+    const parsed = parseWith(pageInput, await request.json())
+    if (!parsed.success) return parsed.response
+    const { accessToken, ...data } = parsed.data
 
     const page = await db.fbPage.create({
       data: {
+        ...data,
         userId: user.id,
-        pageId,
-        pageName,
-        accessToken,
-        category: category || 'Other',
-        fanCount: Math.floor(Math.random() * 50000) + 1000,
+        accessToken: encryptToken(accessToken),
+        category: data.category || 'Other',
+        fanCount: 0,
         isActive: true,
       },
     })
 
-    return NextResponse.json(page, { status: 201 })
+    return NextResponse.json(publicPage(page), { status: 201 })
   } catch (error) {
-    console.error('Pages POST error:', error)
-    return NextResponse.json({ error: 'Failed to connect page' }, { status: 500 })
+    return serverError('Pages POST', error)
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    const body = await request.json()
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const parsed = parseWith(pageUpdate, await request.json())
+    if (!parsed.success) return parsed.response
+    const { accessToken, ...data } = parsed.data
+
+    const owned = await db.fbPage.findFirst({ where: { id, userId: user.id } })
+    if (!owned) return notFound('Page')
+
     const page = await db.fbPage.update({
-      where: { id },
-      data: body,
+      where: { id: owned.id },
+      data: {
+        ...data,
+        ...(accessToken ? { accessToken: encryptToken(accessToken) } : {}),
+      },
     })
-    return NextResponse.json(page)
+    return NextResponse.json(publicPage(page))
   } catch (error) {
-    console.error('Pages PATCH error:', error)
-    return NextResponse.json({ error: 'Failed to update page' }, { status: 500 })
+    return serverError('Pages PATCH', error)
   }
 }
 
 export async function DELETE(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    await db.fbPage.delete({ where: { id } })
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const result = await db.fbPage.deleteMany({ where: { id, userId: user.id } })
+    if (result.count === 0) return notFound('Page')
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Pages DELETE error:', error)
-    return NextResponse.json({ error: 'Failed to delete page' }, { status: 500 })
+    return serverError('Pages DELETE', error)
   }
 }

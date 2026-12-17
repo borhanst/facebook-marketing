@@ -1,13 +1,34 @@
 import { db } from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import ZAI from 'z-ai-web-dev-sdk'
+import { getCurrentUser } from '@/lib/session'
+import { notFound, parseWith, serverError, unauthorized } from '@/lib/api'
+
+const commentAction = z.object({
+  action: z.enum(['reply', 'create_order']),
+  commentId: z.string().min(1),
+  replyText: z.string().max(5000).optional(),
+  customerName: z.string().trim().max(200).optional(),
+  customerPhone: z.string().trim().max(50).optional(),
+  customerAddress: z.string().trim().max(1000).optional(),
+  productId: z.string().optional().nullable(),
+  quantity: z.coerce.number().int().positive().optional(),
+  note: z.string().max(2000).optional(),
+})
+
+const commentUpdate = z.object({
+  isAutoReplied: z.boolean().optional(),
+  autoReplyText: z.string().max(5000).nullable().optional(),
+  sentiment: z.string().max(50).nullable().optional(),
+  isOrder: z.boolean().optional(),
+})
 
 export async function GET() {
   try {
-    const user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      return NextResponse.json([])
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
+
     const comments = await db.fbComment.findMany({
       where: { page: { userId: user.id } },
       include: { post: true, page: true },
@@ -15,8 +36,7 @@ export async function GET() {
     })
     return NextResponse.json(comments)
   } catch (error) {
-    console.error('Comments GET error:', error)
-    return NextResponse.json({ error: 'Failed to fetch comments' }, { status: 500 })
+    return serverError('Comments GET', error)
   }
 }
 
@@ -53,17 +73,22 @@ Write a short, friendly auto-reply:`
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { action, commentId, replyText, customerName, customerPhone, customerAddress, productId, quantity, note } = body
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    if (action === 'reply' && commentId) {
-      // Auto-reply to comment
-      const comment = await db.fbComment.findUnique({ where: { id: commentId }, include: { post: true } })
-      if (!comment) {
-        return NextResponse.json({ error: 'Comment not found' }, { status: 404 })
-      }
+    const parsed = parseWith(commentAction, await request.json())
+    if (!parsed.success) return parsed.response
+    const body = parsed.data
 
-      const aiReply = replyText || await generateAutoReply(
+    // Comments belong to the tenant through their page.
+    const comment = await db.fbComment.findFirst({
+      where: { id: body.commentId, page: { userId: user.id } },
+      include: { post: true },
+    })
+    if (!comment) return notFound('Comment')
+
+    if (body.action === 'reply') {
+      const aiReply = body.replyText || await generateAutoReply(
         comment.content,
         comment.authorName,
         comment.sentiment || 'neutral',
@@ -71,7 +96,7 @@ export async function POST(request: Request) {
       )
 
       const updated = await db.fbComment.update({
-        where: { id: commentId },
+        where: { id: comment.id },
         data: {
           isAutoReplied: true,
           autoReplyText: aiReply,
@@ -82,77 +107,68 @@ export async function POST(request: Request) {
       return NextResponse.json(updated)
     }
 
-    if (action === 'create_order') {
-      // Create order from comment
-      if (!customerName) {
-        return NextResponse.json({ error: 'Customer name is required' }, { status: 400 })
-      }
-
-      let user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-      if (!user) {
-        user = await db.user.create({ data: { email: 'admin@socialsell.com', name: 'Admin User' } })
-      }
-
-      let totalPrice = 0
-      let productData = null
-      if (productId) {
-        productData = await db.product.findUnique({ where: { id: productId } })
-        if (productData) {
-          totalPrice = productData.price * (quantity || 1)
-        }
-      }
-
-      const order = await db.order.create({
-        data: {
-          userId: user.id,
-          productId,
-          commentId,
-          customerName,
-          customerPhone: customerPhone || '',
-          customerAddress: customerAddress || '',
-          quantity: quantity || 1,
-          totalPrice,
-          status: 'pending',
-          paymentStatus: 'pending',
-          paymentMethod: 'Cash on Delivery',
-          note,
-        },
-      })
-
-      // Mark comment as order
-      if (commentId) {
-        await db.fbComment.update({
-          where: { id: commentId },
-          data: { isOrder: true },
-        })
-      }
-
-      return NextResponse.json(order, { status: 201 })
+    // create_order
+    if (!body.customerName) {
+      return NextResponse.json({ error: 'Customer name is required' }, { status: 400 })
     }
 
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+    let totalPrice = 0
+    if (body.productId) {
+      const product = await db.product.findFirst({ where: { id: body.productId, userId: user.id } })
+      if (!product) return notFound('Product')
+      totalPrice = product.price * (body.quantity || 1)
+    }
+
+    const order = await db.order.create({
+      data: {
+        userId: user.id,
+        productId: body.productId ?? null,
+        commentId: comment.id,
+        customerName: body.customerName,
+        customerPhone: body.customerPhone || '',
+        customerAddress: body.customerAddress || '',
+        quantity: body.quantity || 1,
+        totalPrice,
+        status: 'pending',
+        paymentStatus: 'pending',
+        paymentMethod: 'Cash on Delivery',
+        note: body.note,
+      },
+    })
+
+    await db.fbComment.update({
+      where: { id: comment.id },
+      data: { isOrder: true },
+    })
+
+    return NextResponse.json(order, { status: 201 })
   } catch (error) {
-    console.error('Comments POST error:', error)
-    return NextResponse.json({ error: 'Failed to process comment action' }, { status: 500 })
+    return serverError('Comments POST', error)
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    const body = await request.json()
-    const comment = await db.fbComment.update({
-      where: { id },
-      data: body,
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const parsed = parseWith(commentUpdate, await request.json())
+    if (!parsed.success) return parsed.response
+
+    const comment = await db.fbComment.findFirst({
+      where: { id, page: { userId: user.id } },
     })
-    return NextResponse.json(comment)
+    if (!comment) return notFound('Comment')
+
+    const updated = await db.fbComment.update({
+      where: { id: comment.id },
+      data: parsed.data,
+    })
+    return NextResponse.json(updated)
   } catch (error) {
-    console.error('Comments PATCH error:', error)
-    return NextResponse.json({ error: 'Failed to update comment' }, { status: 500 })
+    return serverError('Comments PATCH', error)
   }
 }

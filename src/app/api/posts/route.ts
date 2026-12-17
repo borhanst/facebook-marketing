@@ -1,13 +1,39 @@
 import { db } from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import ZAI from 'z-ai-web-dev-sdk'
+import { getCurrentUser } from '@/lib/session'
+import { notFound, parseWith, serverError, unauthorized } from '@/lib/api'
+
+const postInput = z.object({
+  generate: z.boolean().optional(),
+  productId: z.string().optional().nullable(),
+  pageId: z.string().optional().nullable(),
+  title: z.string().trim().max(300).optional(),
+  content: z.string().max(20000).optional(),
+  postType: z.string().max(50).optional(),
+  tone: z.string().max(50).optional(),
+  targetAudience: z.string().max(500).optional(),
+  keyPoints: z.string().max(2000).optional(),
+  status: z.string().max(50).optional(),
+})
+
+const postUpdate = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  content: z.string().max(20000).optional(),
+  postType: z.string().max(50).optional(),
+  status: z.string().max(50).optional(),
+  pageId: z.string().nullable().optional(),
+  productId: z.string().nullable().optional(),
+  scheduledAt: z.coerce.date().nullable().optional(),
+  publishedAt: z.coerce.date().nullable().optional(),
+})
 
 export async function GET() {
   try {
-    const user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      return NextResponse.json([])
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
+
     const posts = await db.generatedPost.findMany({
       where: { userId: user.id },
       include: { product: true, page: true },
@@ -15,8 +41,7 @@ export async function GET() {
     })
     return NextResponse.json(posts)
   } catch (error) {
-    console.error('Posts GET error:', error)
-    return NextResponse.json({ error: 'Failed to fetch posts' }, { status: 500 })
+    return serverError('Posts GET', error)
   }
 }
 
@@ -69,101 +94,121 @@ The post should:
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { generate, productId, pageId, title, content, postType, tone, targetAudience, keyPoints, status } = body
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    let user = await db.user.findFirst({ where: { email: 'admin@socialsell.com' } })
-    if (!user) {
-      user = await db.user.create({ data: { email: 'admin@socialsell.com', name: 'Admin User' } })
+    const parsed = parseWith(postInput, await request.json())
+    if (!parsed.success) return parsed.response
+    const body = parsed.data
+
+    // Referenced records must belong to the current tenant.
+    if (body.productId) {
+      const product = await db.product.findFirst({ where: { id: body.productId, userId: user.id } })
+      if (!product) return notFound('Product')
+    }
+    if (body.pageId) {
+      const page = await db.fbPage.findFirst({ where: { id: body.pageId, userId: user.id } })
+      if (!page) return notFound('Page')
     }
 
-    if (generate) {
-      // AI generation mode
+    if (body.generate) {
       let productName = 'our product'
-      if (productId) {
-        const product = await db.product.findUnique({ where: { id: productId } })
+      if (body.productId) {
+        const product = await db.product.findFirst({ where: { id: body.productId, userId: user.id } })
         if (product) productName = product.name
       }
 
       const aiContent = await generatePostWithAI(
         productName,
-        postType || 'product',
-        tone || 'casual',
-        targetAudience || '',
-        keyPoints || ''
+        body.postType || 'product',
+        body.tone || 'casual',
+        body.targetAudience || '',
+        body.keyPoints || ''
       )
 
       const post = await db.generatedPost.create({
         data: {
           userId: user.id,
-          pageId,
-          productId,
-          title: title || `AI Generated: ${postType || 'product'} post`,
+          pageId: body.pageId ?? null,
+          productId: body.productId ?? null,
+          title: body.title || `AI Generated: ${body.postType || 'product'} post`,
           content: aiContent,
-          postType: postType || 'product',
+          postType: body.postType || 'product',
           status: 'draft',
         },
       })
 
       return NextResponse.json(post, { status: 201 })
-    } else {
-      // Manual save mode
-      if (!title || !content) {
-        return NextResponse.json({ error: 'Title and content are required' }, { status: 400 })
-      }
-
-      const post = await db.generatedPost.create({
-        data: {
-          userId: user.id,
-          pageId,
-          productId,
-          title,
-          content,
-          postType: postType || 'product',
-          status: status || 'draft',
-        },
-      })
-
-      return NextResponse.json(post, { status: 201 })
     }
+
+    if (!body.title || !body.content) {
+      return NextResponse.json({ error: 'Title and content are required' }, { status: 400 })
+    }
+
+    const post = await db.generatedPost.create({
+      data: {
+        userId: user.id,
+        pageId: body.pageId ?? null,
+        productId: body.productId ?? null,
+        title: body.title,
+        content: body.content,
+        postType: body.postType || 'product',
+        status: body.status || 'draft',
+      },
+    })
+
+    return NextResponse.json(post, { status: 201 })
   } catch (error) {
-    console.error('Posts POST error:', error)
-    return NextResponse.json({ error: 'Failed to create post' }, { status: 500 })
+    return serverError('Posts POST', error)
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
+
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const parsed = parseWith(postUpdate, await request.json())
+    if (!parsed.success) return parsed.response
+    const data = parsed.data
+
+    if (data.pageId) {
+      const page = await db.fbPage.findFirst({ where: { id: data.pageId, userId: user.id } })
+      if (!page) return notFound('Page')
+    }
+    if (data.productId) {
+      const product = await db.product.findFirst({ where: { id: data.productId, userId: user.id } })
+      if (!product) return notFound('Product')
     }
 
-    const body = await request.json()
-    const post = await db.generatedPost.update({
-      where: { id },
-      data: body,
+    const result = await db.generatedPost.updateMany({
+      where: { id, userId: user.id },
+      data,
     })
+    if (result.count === 0) return notFound('Post')
+
+    const post = await db.generatedPost.findFirst({ where: { id, userId: user.id } })
     return NextResponse.json(post)
   } catch (error) {
-    console.error('Posts PATCH error:', error)
-    return NextResponse.json({ error: 'Failed to update post' }, { status: 500 })
+    return serverError('Posts PATCH', error)
   }
 }
 
 export async function DELETE(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const id = searchParams.get('id')
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
+    const user = await getCurrentUser()
+    if (!user) return unauthorized()
 
-    await db.generatedPost.delete({ where: { id } })
+    const id = new URL(request.url).searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+
+    const result = await db.generatedPost.deleteMany({ where: { id, userId: user.id } })
+    if (result.count === 0) return notFound('Post')
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Posts DELETE error:', error)
-    return NextResponse.json({ error: 'Failed to delete post' }, { status: 500 })
+    return serverError('Posts DELETE', error)
   }
 }
